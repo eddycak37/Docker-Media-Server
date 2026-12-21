@@ -2,6 +2,8 @@
 
 The media stack is managed from `/opt/docker/compose/media`. Persistent application state is stored separately in `/opt/docker/config`, and shared media is stored in `/data/media`.
 
+Think of the Compose project as the recipe for creating and connecting containers, not as the place where their long-lived data lives. Running a command from the project directory also helps Compose find the right project files and private `.env`. Before changing anything, identify the service and confirm its actual mounts in the private deployment.
+
 ## Before changing the stack
 
 Enter the Docker LXC and move into the project:
