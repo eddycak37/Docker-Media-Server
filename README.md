@@ -114,7 +114,7 @@ LinkStack is a separate service, not part of this Compose stack. The Docker LXC 
 
 ## Security
 
-LAN addresses, Tailscale addresses, API keys, provider credentials, database passwords, authentication secrets, and private keys are intentionally excluded from this public repository.
+Private LAN addresses, client-device IP addresses, Tailscale ACL details, API keys, provider credentials, database passwords, authentication secrets, and private keys are intentionally excluded from this public repository. The shared Docker-host Tailscale address is a specific exception: it appears only in the Jellyfin and Navidrome client endpoints requested by the owner.
 
 Do not commit real `.env` files, secrets, databases, media, logs, or backups. Keep private deployment values in the Docker host and back them up in an encrypted, access-controlled location.
 
