@@ -81,14 +81,14 @@ The Proxmox container backup protects CT 101 and included storage. Separate medi
 
 ## Jellyfin recovery record — 2026-12-20
 
-Jellyfin was rebuilt after its SQLite database reported `database disk image is malformed`. The previous configuration was preserved at:
+I rebuilt Jellyfin after its SQLite database reported `database disk image is malformed`. I preserved the previous configuration and original archive instead of overwriting them or assuming they were clean restore points:
 
 ```text
 /opt/docker/config/jellyfin-corrupt-20261220
 /root/jellyfin-config-backup-2026-12-20-1352.tar.gz
 ```
 
-The active configuration is `/opt/docker/config/jellyfin`, owned by `media:media` with mode `775`. Preserve both the corrupt copy and original archive until they are no longer needed for diagnosis and a replacement restore has been tested.
+The active configuration is `/opt/docker/config/jellyfin`, owned by `media:media` with mode `775`. Preserve both copies until they are no longer needed for diagnosis and a replacement restore has been tested. Keeping an archive is not the same as proving it can restore a working service.
 
 ## Recover Jellyfin safely
 

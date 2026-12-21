@@ -56,6 +56,8 @@ The Docker LXC root filesystem and `/data/media` are separate filesystems. Monit
 
 ## Service flow
 
+Read the arrows as handoffs between applications: Seerr sends a request to a media manager, the manager coordinates indexers and downloads, and then the finished file is organized for playback. The applications coordinate over their Docker network, while the actual media lives on shared storage. Keeping those two paths straight helps when a request succeeds but an import or playback does not.
+
 ```mermaid
 flowchart LR
   User[Visitor or client] --> Seerr
@@ -86,6 +88,8 @@ flowchart LR
 ```
 
 Prowlarr supplies indexers to the media managers. Download clients place completed files in the shared download tree. Radarr, Sonarr, and Lidarr import or organize those files into their libraries. Jellyfin and Navidrome stream the resulting media. Seerr accepts requests and forwards them to the appropriate manager.
+
+LinkStack is intentionally not shown as a Compose service in this flow. Its public route is separate: Tailscale Funnel on CT 101 forwards HTTPS traffic to the LinkStack service on CT 102. This repository documents the Docker-side connection without presenting LinkStack as part of the media stack.
 
 ## Network access
 

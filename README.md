@@ -19,6 +19,12 @@ The Docker host is a Debian 13 LXC inside Proxmox. Application configuration is 
 | Diagnose an outage or failed container | [Troubleshooting](docs/troubleshooting.md) |
 | Create and restore backups | [Backup and recovery](docs/backup-and-recovery.md) |
 
+## How to read this repository
+
+Start with the architecture to see where services and data live, then use a service page to understand its role and connections. The operating guides explain what to check before making a change. Commands identify whether they run on Proxmox or inside the Docker LXC; values in angle brackets are placeholders, not literal settings.
+
+This repository is a guide, not a copy of the live deployment. The Compose files, `.env`, credentials, and exact private addresses stay on the host. Check the private deployment before running an example, especially when it concerns paths, ports, or recovery.
+
 ## Running services
 
 ### Media playback
@@ -66,6 +72,14 @@ The Docker host is a Debian 13 LXC inside Proxmox. Application configuration is 
 | Compose project | `/opt/docker/compose/media` |
 
 The Docker LXC and shared media storage are separate resources. Never assume that available space on `/data/media` is also available on the 50 GB LXC root disk.
+
+## Lessons from running this homelab
+
+I keep Compose definitions, application state, and media in separate locations. That makes it easier to understand which files a container uses, but it also means a backup of the LXC alone does not necessarily protect the media library. Check both the LXC root disk and `/data/media`, and keep recovery copies outside the same failure point.
+
+I also had to rebuild Jellyfin after its SQLite database reported corruption on 2026-12-20. I preserved the damaged configuration and the original archive rather than treating either as a known-good restore. The [recovery notes](docs/backup-and-recovery.md#jellyfin-recovery-record-2026-12-20) explain what was kept and why restore testing matters.
+
+LinkStack is a separate service, not part of this Compose stack. The Docker LXC provides its Tailscale Funnel connection to LinkStack in CT 102; the [architecture guide](docs/architecture.md#network-access) describes that boundary and the public endpoint.
 
 ## How the data is organized
 
