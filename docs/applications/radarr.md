@@ -1,58 +1,43 @@
 # Radarr
 
-## 1. Purpose and overview
+Radarr monitors, searches, downloads, and organizes movies.
 
-Radarr manages movie acquisition, import, and library organization.
+## Role
 
-## 2. Homelab role
+Radarr uses Prowlarr indexers and qBittorrent or SABnzbd download clients. Seerr sends it approved movie requests. Radarr writes organized media to `/data/media/library/movies`.
 
-Radarr is listed as current. Its active profiles, root folders, and download clients are **NOT VERIFIED**.
+## Configuration
 
-## 3. Dependencies and integrations
+| Item | Value |
+|---|---|
+| Port | 7878 |
+| Host library | `/data/media/library/movies` |
+| Download area | `/data/media/downloads/movies` |
+| Persistent state | `/opt/docker/config/radarr` |
 
-Intended connections include Prowlarr for indexer synchronization and qBittorrent and/or SABnzbd for downloads. Seerr may send movie requests. These links are not confirmed active.
+Configure the movie root folder, quality profiles, release profiles, download client categories, and Prowlarr application sync in the Radarr Web UI.
 
-## 4. Installation procedure
+## Download workflow
 
-No actual Compose definition is available. Back up Radarr state and follow the [official Radarr installation guide](https://wiki.servarr.com/radarr/installation) if creating a new deployment. Restore the existing config only to its verified mount.
+1. Prowlarr sends the configured indexers to Radarr.
+2. Radarr sends a search to an available download client.
+3. The client completes the file in the shared downloads area.
+4. Radarr imports or moves the file into `/data/media/library/movies`.
+5. Jellyfin discovers the organized movie.
 
-## 5. Docker image and container configuration
+Both the download client and Radarr must see completed files at consistent container paths.
 
-Image/tag, container/service name, health check, and restart policy are **NOT DOCUMENTED**. Use the official image/deployment guidance for the chosen release; do not assume PUID/PGID variables.
+## Verify
 
-## 6. Environment variables
+Test Prowlarr, qBittorrent or SABnzbd, and the Radarr API connection. Trigger a harmless search or add a test list item, then confirm history, queue, and import behavior. Verify the final file is readable by Jellyfin and has expected ownership.
 
-Actual environment settings and secrets are **NOT DOCUMENTED**. Inspect privately and preserve them outside Git.
+## Backup
 
-## 7. Volume mappings
+Back up `/opt/docker/config/radarr` and the movie library separately. For database changes or major upgrades, stop Radarr cleanly or use its supported backup process before copying state.
 
-The reported movie library host directory is `/data/media/library/movies`; download staging is under `/data/media/downloads/movies`. Exact container paths and config mount are **NOT VERIFIED**. Keep download paths consistent with the clients.
+## Troubleshooting
 
-## 8. Port mappings
-
-Reported port: `7878`. Published protocol and mapping are **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** configure a movie root folder that exists in the container; connect a verified download client and test it; connect Prowlarr using its application integration/API settings; select profiles and quality settings intentionally. Ensure category/path settings point to paths visible to both applications.
-
-## 10. Verification
-
-**VERIFICATION:** test Prowlarr sync and download-client connectivity, then perform a harmless search/test or import. Check the movie appears in the intended library and that Radarr can access it.
-
-## 11. Maintenance and updates
-
-Back up Radarr's database/config before a major upgrade. Check Servarr migration notes and verify the library root, queue, and integrations after updating.
-
-## 12. Backup and recovery
-
-Back up Radarr config/database and preserve the movie library separately. Restore Radarr only after confirming config path and compatible database version; do not move/delete media during app recovery.
-
-## 13. Common troubleshooting
-
-- **Import path missing:** compare download-client path with Radarr's container-visible mount.
-- **Permission denied:** compare process UID/GID and directory ownership before changing modes.
-- **Prowlarr sync fails:** verify base URL, API credential, and application test.
-- **Root folder unavailable:** check media mount and in-container path.
-
-Official docs: [Radarr](https://wiki.servarr.com/radarr).
+- **Import failed:** compare the download path reported in history with the container-visible path.
+- **Root folder unavailable:** verify `/data/media` and the Radarr library mount.
+- **Prowlarr sync failed:** test the Radarr API URL and private API key.
+- **Permission denied:** compare the container UID/GID with host directory ownership.

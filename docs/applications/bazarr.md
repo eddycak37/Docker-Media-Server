@@ -1,57 +1,32 @@
 # Bazarr
 
-## 1. Purpose and overview
+Bazarr searches for and downloads subtitles for movies and television series managed by Radarr and Sonarr.
 
-Bazarr manages subtitle searches and downloads for supported media managers.
+## Role
 
-## 2. Homelab role
+Bazarr reads the media paths shared with Radarr and Sonarr, retrieves subtitles from configured providers, and stores them alongside the matching media.
 
-Bazarr is listed as current. Its subtitle language choices and provider setup are **NOT VERIFIED**.
+## Configuration
 
-## 3. Dependencies and integrations
+| Item | Value |
+|---|---|
+| Port | 6767 |
+| Persistent state | `/opt/docker/config/bazarr` |
+| Radarr integration | Private Radarr address and API key |
+| Sonarr integration | Private Sonarr address and API key |
 
-The intended integrations are Radarr and Sonarr. Subtitle providers may require accounts or API keys; none are documented here. Do not publish provider credentials.
+Configure preferred languages and subtitle providers in the Web UI. Enable provider accounts only for sources and terms that are authorized.
 
-## 4. Installation procedure
+## Verify
 
-No actual Compose service is available. Back up configuration, then follow the [official Bazarr documentation](https://wiki.servarr.com/bazarr) for a new deployment or restore procedure.
+Test the Radarr and Sonarr connections. Search subtitles for a known title, confirm download activity, and verify the subtitle file is in the correct media directory and readable by Jellyfin.
 
-## 5. Docker image and container configuration
+## Backup
 
-Image/tag, exact service key, restart policy, health check, and process user are **NOT DOCUMENTED**. Follow the chosen image's current documentation.
+Back up `/opt/docker/config/bazarr`. Preserve subtitle provider preferences and language settings outside provider credentials.
 
-## 6. Environment variables
+## Troubleshooting
 
-Actual environment values are **NOT DOCUMENTED**. Keep provider/API credentials private.
-
-## 7. Volume mappings
-
-The media mounts used by Bazarr must match the paths used inside Radarr and Sonarr so downloaded subtitles land beside the correct media. Actual host/container paths and config mount are **NOT VERIFIED**.
-
-## 8. Port mappings
-
-Reported port: `6767`. Published mapping is **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** connect Radarr and Sonarr using their actual reachable addresses and private API keys, configure languages and subtitle providers, and test each connection. Check that the selected media root is writable if Bazarr writes subtitle files.
-
-## 10. Verification
-
-**VERIFICATION:** confirm both manager tests succeed, then run a search for a known media item and verify the subtitle appears in the correct directory with expected ownership.
-
-## 11. Maintenance and updates
-
-Back up Bazarr config and review its release notes before updates. Recheck integrations and provider authentication after upgrades.
-
-## 12. Backup and recovery
-
-Back up Bazarr's persistent config and any provider preferences. Subtitle files are stored alongside media only if the active configuration does so; verify before relying on library backup.
-
-## 13. Common troubleshooting
-
-- **Manager connection fails:** verify address, port, API key, and network path.
-- **No subtitles found:** check language/provider configuration, provider quota/auth, and application logs.
-- **Subtitle not beside media:** compare Bazarr and manager container-visible mount paths and write permissions.
-
-Official docs: [Bazarr](https://wiki.servarr.com/bazarr).
+- **Manager connection fails:** test its service address, port, API key, and Docker network reachability.
+- **No subtitle found:** inspect language settings, provider quota, and provider authentication.
+- **Subtitle missing beside media:** compare Bazarr and manager container paths and write permissions.

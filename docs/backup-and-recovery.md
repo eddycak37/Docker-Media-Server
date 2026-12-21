@@ -1,67 +1,74 @@
 # Backup and Recovery
 
-Backups should be restorable, application-consistent, and stored outside the failure domain of the data they protect. A directory named `backups` on the same disk is not a second copy.
+A reliable backup is application-consistent, protected from the same disk failure, and restore-tested. A copy inside `/data/media/backups` does not protect against NVMe failure.
 
-## What to back up
+## Backup inventory
 
-| Data | Recovery importance | Notes |
+| Data | Priority | Method |
 |---|---|---|
-| `/opt/docker/compose/media` | High | Save Compose definitions and sanitized documentation; protect private files |
-| `.env` files and secrets | High | Encrypt and store separately; never commit them |
-| `/opt/docker/config/<app>` | High | Back up app state; databases may require a consistent database-native dump |
-| Immich PostgreSQL database | Critical | Take a database-native backup using the actual DB service/version and documented credentials |
-| Immich upload/library data | Critical | Back up files and database together; path roles are not verified |
-| `/data/media/library` and important user data | High | Prioritize irreplaceable files and verify restore samples |
-| `/data/media/downloads` | Lower/rebuildable | Decide whether partial downloads need preservation |
-| Jellyfin configuration | High | Include active config and retain recovery materials noted below |
-| Proxmox LXC configuration and backup | High | Protect `/etc/pve/lxc/101.conf` and create a Proxmox vzdump backup |
+| `/opt/docker/compose/media` | Critical | Archive and retain private copies of sanitized YAML and environment inventory |
+| `/opt/docker/config` | Critical | Per-application stop-or-dump plus filesystem copy |
+| Docker databases | Critical | Use database-native dumps or application backup tools |
+| Proxmox CT 101 | Critical | `vzdump` or Proxmox backup storage |
+| `/data/media/library` | Critical | Separate media backup or snapshot |
+| `/data/media/Immich` | Critical | Backup uploads with the database |
+| `/data/media/Media/Photos` | Critical | Separate file backup |
+| `/data/media/downloads` | Lower | Preserve only incomplete or uniquely valuable downloads |
+| Jellyfin recovery copies | Critical | Preserve until a restore is tested |
 
-Do not copy a live database directory and assume it is consistent. Use the application's documented backup/export process or stop the service cleanly before filesystem-level backup.
+## Archive application configuration
 
-## Example file backup
-
-This is an example command, not a configured backup job. Run on the **DOCKER LXC**, use a protected destination with sufficient free space, and exclude data you do not intend to archive:
+Run a protected host-side archive when application databases have been handled consistently:
 
 ```bash
-tar --numeric-owner -czf /path/on/backup-storage/docker-config-$(date +%F).tar.gz \
+tar --numeric-owner -czf \
+  /path/on/separate-backup/docker-config-$(date +%F).tar.gz \
   /opt/docker/compose/media \
   /opt/docker/config
 ```
 
-This archive can contain credentials and databases. Restrict its permissions, encrypt it at rest, and do not place it in this Git repository. If `.env` files are included, handle the archive as secret material.
+Restrict permissions and encrypt the archive if it includes credentials or databases.
 
-For an Immich PostgreSQL dump, use the actual Compose service name, DB user, and database name from the private deployment config; none are documented here:
+## Back up a database application
+
+Stop or export the affected database using the application's supported backup process. Do not copy a live SQLite or PostgreSQL directory while it is writing.
+
+For a database with a Compose PostgreSQL service:
 
 ```bash
-docker compose exec -T <postgres-service> pg_dump -U <database-user> <database-name> \
-  > /path/on/backup-storage/immich-$(date +%F).sql
+docker compose exec -T <postgres-service> \
+  pg_dump -U <database-user> <database-name> \
+  > /path/on/separate-backup/database-$(date +%F).sql
 ```
 
-The placeholders are not literal values. Validate the matching Immich/ PostgreSQL version's backup and restore instructions before relying on this dump.
+Verify the user, database name, and PostgreSQL version from the private deployment. Compare the database export with a separate file backup from the same recovery point.
 
-## Proxmox protection
+## Protect CT 101
 
-**PROXMOX HOST** — inspect the LXC config and available Proxmox storage before making a backup:
+On the Proxmox host:
 
 ```bash
-pct config 101
 pvesm status
+pct config 101
 ```
 
-Use the Proxmox UI or the site's documented `vzdump` workflow to back up CT 101 to a suitable storage target. The target storage ID, schedule, retention, and current backup status are **NOT DOCUMENTED**. A CT backup does not replace a separately mounted media-storage backup unless that mount is explicitly included and supported by the chosen backup method.
+Create a `vzdump` backup or use the Proxmox backup UI. Store it on backup storage that is not the Docker LXC root filesystem. Confirm backup schedules and retention in the private operational inventory.
 
-## Restore one service without disturbing others
+The Proxmox container backup protects CT 101 and included storage. Separate media storage requires its own backup or snapshot method.
 
-1. Identify the service's data, Compose service key, image/version, mounts, and dependencies.
-2. Back up the current state before replacing it.
-3. Stop only the affected service:
+## Restore one service
+
+1. Stop the affected service.
 
    ```bash
    docker compose stop <service>
    ```
 
-4. Restore the service's data into its verified host path with correct ownership. For databases, use the application's restore procedure rather than copying files over a running database.
-5. Validate the Compose project, then start only the required service:
+2. Preserve the current application directory.
+3. Restore the verified configuration or database backup to the expected host path.
+4. Restore ownership and modes based on the private configuration.
+5. Validate the Compose project.
+6. Start one service.
 
    ```bash
    docker compose config
@@ -69,49 +76,51 @@ Use the Proxmox UI or the site's documented `vzdump` workflow to back up CT 101 
    docker compose logs --tail=100 <service>
    ```
 
-6. Verify the app in its UI and test the recovered data before deleting or rotating any old copy.
+7. Verify the UI, logs, database records, mounts, and a representative file.
+8. Create a fresh independent backup after the service is healthy.
 
-## Jellyfin recovery incident 2026-12-20
+## Jellyfin recovery record — 2026-12-20
 
-The supplied technical manual records this incident; this checkout cannot verify current file existence, sizes, ownership, or archive integrity:
+Jellyfin was rebuilt after its SQLite database reported `database disk image is malformed`. The previous configuration was preserved at:
 
-- Jellyfin database corruption was reported on December 20, 2026.
-- SQLite reported `database disk image is malformed`; the affected database filename and root cause are **NOT DOCUMENTED**.
-- The previous configuration was preserved at `/opt/docker/config/jellyfin-corrupt-20261220` (recorded size about 1.5 GB).
-- A full archive was created at `/root/jellyfin-config-backup-2026-12-20-1352.tar.gz` (recorded size about 1.2 GB).
-- The active configuration was rebuilt at `/opt/docker/config/jellyfin`, recorded as owned by `media:media` with mode `775`.
+```text
+/opt/docker/config/jellyfin-corrupt-20261220
+/root/jellyfin-config-backup-2026-12-20-1352.tar.gz
+```
 
-The manual reports that Jellyfin started successfully after rebuilding and database optimization. Exact migration/optimization commands and a restore-test result for the original archive were not documented.
+The active configuration is `/opt/docker/config/jellyfin`, owned by `media:media` with mode `775`. Preserve both the corrupt copy and original archive until they are no longer needed for diagnosis and a replacement restore has been tested.
 
-**BACKUP REQUIRED:** retain the preserved configuration and original archive until a replacement backup has been created, its archive can be listed/read, and a restore has been tested. Do not delete either recovery source as part of routine cleanup. This incident demonstrates why app state and databases need independent, tested backups.
+## Recover Jellyfin safely
 
-### Safe recovery sequence
+1. Stop only Jellyfin.
 
-Use the existing Compose project and verify every path before running recovery work:
+   ```bash
+   docker compose stop jellyfin
+   ```
 
-1. Inspect logs, free space, and the relevant directories. Confirm the backup destination has enough space and is not the same unprotected filesystem as the data.
-2. Test the original archive without extracting it:
+2. Preserve the complete active configuration before replacing or renaming it.
+3. Verify the archive:
 
    ```bash
    gzip -t /root/jellyfin-config-backup-2026-12-20-1352.tar.gz
-   tar -tzf /root/jellyfin-config-backup-2026-12-20-1352.tar.gz > /dev/null
+   tar -tzf /root/jellyfin-config-backup-2026-12-20-1352.tar.gz >/dev/null
    ```
 
-3. During a maintenance window, stop only Jellyfin so the active SQLite database and any WAL/SHM sidecars are not changing while captured. Preserve the active directory before replacing anything; never rename or overwrite a path until confirming it is not a mount point.
-4. Create and verify a separate archive of the current active configuration. Keep the corrupt directory and original archive untouched. Use a known-good compatible backup or rebuild the app config; do not copy a damaged database into the new active directory.
-5. If checking SQLite integrity, run `PRAGMA integrity_check` against an offline, consistent copy with required sidecar state—not against a live database or the only original.
-6. Validate the existing Compose project, start only Jellyfin with the known local image if appropriate, inspect logs, verify login/libraries/playback, and force a hardware transcode.
-7. Create a new independent backup, verify its archive/checksum, and test a restore before considering cleanup.
+4. Restore into a separate directory first when possible.
+5. Run SQLite integrity checks only against a consistent offline copy.
+6. Restore configuration, start Jellyfin, and verify login, library scans, playback, logs, and hardware transcoding.
+7. Create a new independent backup and test a restore before removing old recovery copies.
 
-Do not apply `chmod -R` or `chown -R` to the configuration. The recorded `media:media` ownership and `775` mode describe the directory in the manual, not a verified requirement for every file inside it.
+Do not use a broad recursive ownership or permission change. Repair only the directory or file that the running Jellyfin process cannot access.
 
 ## Recovery checklist
 
-- [ ] Confirm the target LXC and storage mounts before restoring.
-- [ ] Preserve the current failed or partial state for diagnosis.
-- [ ] Select the correct, verified backup and record its date/version.
-- [ ] Restore one app at a time; do not overwrite unrelated service directories.
-- [ ] Restore database-native data with compatible versions.
-- [ ] Set ownership and permissions only after inspecting the restored paths.
-- [ ] Start the service and verify logs, health, and representative data.
-- [ ] Create and verify a new backup before retiring old copies.
+- [ ] Confirm CT 101 and `/data/media` are mounted.
+- [ ] Preserve the failed state.
+- [ ] Select the correct backup and recovery point.
+- [ ] Restore database data using the supported database procedure.
+- [ ] Restore application files with correct ownership.
+- [ ] Start only the affected service.
+- [ ] Verify application logs and representative records.
+- [ ] Verify playback or file access.
+- [ ] Create a fresh backup and test its restore.

@@ -1,80 +1,93 @@
-# Maintenance and Updates
+# Maintenance
 
-Schedule changes so that you can observe service behavior and recover if an application migration fails.
+Perform Docker and application maintenance during a window in which service interruptions are acceptable. Update one service at a time and verify its integrations before updating the next.
 
-## Routine status checks
-
-**DOCKER LXC**
+## Daily checks
 
 ```bash
 systemctl is-active docker
 docker ps -a
-docker stats --no-stream
+docker compose -f /opt/docker/compose/media/compose.yaml ps
 df -hT
 ```
 
-**DOCKER COMPOSE** (from `/opt/docker/compose/media`)
+Check application UIs and logs as well as container state. A running container does not prove that the application can read media, reach a database, or complete background tasks.
+
+## Weekly checks
+
+- Review container logs for restart loops and database errors.
+- Check `/` and `/data/media` free space separately.
+- Confirm that Jellyfin, request, download, and media-import workflows operate normally.
+- Confirm off-host or separate-storage backups exist.
+- Review Tailscale and LAN access for unauthorized published services.
+- Inspect Docker disk usage:
+
+  ```bash
+  docker system df
+  du -sh /opt/docker/config /var/lib/docker
+  du -sh /data/media/*
+  ```
+
+## Update an application
+
+1. Read the application's release and migration notes.
+2. Confirm the backup procedure.
+3. Back up configuration and database data.
+4. Update only the affected Compose service.
+
+   ```bash
+   cd /opt/docker/compose/media
+   docker compose config
+   docker compose pull <service>
+   docker compose up -d <service>
+   docker compose ps <service>
+   docker compose logs --tail=100 <service>
+   ```
+
+5. Verify login, library mounts, database health, integrations, and a representative operation.
+
+Keep the previous image and application backup until the upgrade is stable.
+
+## Update Docker itself
+
+Back up CT 101 and application state. Update Debian packages during a maintenance window:
 
 ```bash
+apt update
+apt upgrade
+systemctl restart docker
+docker info
+docker compose version
 docker compose ps
-docker compose logs --since=24h
 ```
 
-Check the app's own UI/health indicator as well as container state. A running process does not guarantee the application is ready or its data is sound.
+Restarting Docker affects every container on the daemon. Review container restart policies and allow application databases to start in a healthy order.
 
-## Update one application
+## Cleanup
 
-**BACKUP REQUIRED** before database/schema migrations or major version jumps.
-
-**DOCKER COMPOSE**
-
-```bash
-docker compose config
-docker compose pull <service>
-docker compose up -d <service>
-docker compose ps <service>
-docker compose logs --tail=100 <service>
-```
-
-Replace `<service>` with the exact Compose service key. Read release notes and backup instructions for that application first. Check dependent services and shared paths after recreation.
-
-## Update the full Compose project
-
-From `/opt/docker/compose/media`:
-
-```bash
-docker compose config
-docker compose pull
-docker compose up -d
-docker compose ps
-docker compose logs --tail=100
-```
-
-Review the rendered configuration securely; it may contain interpolated secrets. If an update causes a regression, do not delete the old image or application data. Use the documented application rollback path and restore a verified compatible backup if needed.
-
-## Image update versus container recreation
-
-`docker compose pull` downloads the image referenced by the project but leaves current containers running. `docker compose up -d` creates or recreates containers when the selected image or service definition differs. Persistent bind mounts and named volumes typically outlive container recreation, but only if the paths/volumes are configured correctly. No current image tags, mutable-tag policy, or volume definitions are documented for this stack.
-
-## Cleanup and capacity
-
-Review usage before removing anything:
+Review Docker disk usage before removing anything:
 
 ```bash
 docker system df
-df -hT
-du -sh /opt/docker/config /data/media/*
+docker ps -a
+docker images
 ```
 
-`docker image prune` removes dangling images; inspect the prompt and result. Avoid `docker system prune --volumes` and `docker volume prune` unless you have identified every affected volume and verified backups. Do not delete the Jellyfin recovery copies documented in [backup and recovery](backup-and-recovery.md).
+Remove only images identified as unused and no longer needed for rollback:
+
+```bash
+docker image prune
+```
+
+Do not use `docker system prune --volumes` or `docker volume prune` until every named volume and backup has been reviewed. Preserve Jellyfin and other application recovery directories.
 
 ## Maintenance checklist
 
-- [ ] Check Docker service, container health, and recent application logs.
-- [ ] Review disk use for the LXC root filesystem and `/data/media` separately.
-- [ ] Confirm recent off-host backups and periodically test a restore.
-- [ ] Review application release notes and planned migrations.
-- [ ] Back up affected app/database state before an update.
-- [ ] Update one critical service at a time and verify integrations.
-- [ ] Review exposed ports and Tailscale reachability.
-- [ ] Clean unused images only after confirming rollback and volume safety.
+- [ ] Docker daemon is active.
+- [ ] Containers are running and healthy.
+- [ ] Application logs show no repeated startup or database errors.
+- [ ] LXC root and `/data/media` both have adequate free space.
+- [ ] Off-host backups exist.
+- [ ] Recent backup exports can be read and restore-tested.
+- [ ] Ports remain restricted to the intended networks.
+- [ ] Updates use a known image version and preserve persistent state.

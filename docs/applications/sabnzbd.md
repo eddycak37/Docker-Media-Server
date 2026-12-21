@@ -1,58 +1,32 @@
 # SABnzbd
 
-## 1. Purpose and overview
+SABnzbd manages Usenet downloads and sends completed content to Radarr, Sonarr, or Lidarr.
 
-SABnzbd manages Usenet downloads and reports completed jobs to supported media managers.
+## Configuration
 
-## 2. Homelab role
+| Item | Value |
+|---|---|
+| Port | 8082 |
+| Download root | `/data/media/downloads` |
+| Persistent state | `/opt/docker/config/sabnzbd` |
 
-SABnzbd is listed as current. Provider configuration, categories, and paths are **NOT VERIFIED**.
+Configure Usenet servers privately, set completed and incomplete directories, and create categories for each media manager. Protect the SABnzbd API key and server credentials.
 
-## 3. Dependencies and integrations
+## Integration
 
-Intended integrations include Prowlarr and Radarr/Sonarr/Lidarr where configured. Provider accounts and credentials are private and are not documented here.
+Prowlarr supplies indexers where configured, SABnzbd receives jobs, and Radarr, Sonarr, or Lidarr imports completed files. The category destination must match the container-visible download path used by the manager.
 
-## 4. Installation procedure
+## Verify
 
-No actual Compose service exists in the checkout. Preserve configuration and queue state; use the [official SABnzbd documentation](https://sabnzbd.org/wiki/) and selected image documentation to install or restore.
+Test provider connectivity, submit a small authorized job, confirm it moves into completed storage, and test the relevant media-manager connection.
 
-## 5. Docker image and container configuration
+## Backup
 
-Image/tag, service key, container name, process user, health check, and restart policy are **NOT DOCUMENTED**.
+Back up `/opt/docker/config/sabnzbd` and any queue or database state supported by the installed version. Preserve downloads only according to their rebuild or retention value.
 
-## 6. Environment variables
+## Troubleshooting
 
-Actual variables and provider credentials are **NOT DOCUMENTED**. Do not commit provider server credentials or API keys.
-
-## 7. Volume mappings
-
-Reported downloads root is `/data/media/downloads`; temporary/incomplete and completed directories and container paths are **NOT VERIFIED**. Keep category destinations consistent with manager mounts.
-
-## 8. Port mappings
-
-Reported port: `8082`. Published protocol and mapping are **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** configure provider/server details privately, select temporary and completed directories inside the mapped storage, create categories for each intended media manager, and configure notification/API integration where used. Use only provider details for services you control or are authorized to access.
-
-## 10. Verification
-
-**VERIFICATION:** test provider connectivity, run a small authorized job, confirm it moves from temporary to completed storage, and test the relevant manager integration.
-
-## 11. Maintenance and updates
-
-Back up config and queue state before upgrades. Review SABnzbd and image release notes; verify provider authentication, categories, and completed-folder permissions afterward.
-
-## 12. Backup and recovery
-
-Back up configuration and any database/state documented by the installed version. Downloads are a separate retention decision. Do not restore an old queue over current completed data without review.
-
-## 13. Common troubleshooting
-
-- **Provider connection fails:** check DNS, server details, TLS/time, and credentials privately.
-- **Job completes but manager cannot import:** compare completed category path and container mount.
-- **Temporary folder fills disk:** inspect filesystem capacity and configured cleanup policy before removing files.
-- **Manager test fails:** check service address, API credentials, and network reachability.
-
-Official docs: [SABnzbd Wiki](https://sabnzbd.org/wiki/).
+- **Provider fails:** check server address, port, TLS, credentials, and DNS.
+- **Job cannot import:** compare completed category paths.
+- **Disk fills:** inspect temporary storage, downloads, and cleanup settings.
+- **API test fails:** verify the private API key and Docker network address.

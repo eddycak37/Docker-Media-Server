@@ -1,116 +1,125 @@
 # Troubleshooting
 
-Start with read-only diagnostics. Record current state and make a backup before changing service definitions, permissions, LXC settings, or database files. Do not delete containers, volumes, or application data as a first response.
+Begin with read-only diagnostics. Preserve logs and application data before stopping containers, changing permissions, or editing LXC settings.
 
-## Docker service will not start
+## Docker service unavailable
 
-- **Symptoms:** `docker` commands report that the daemon is unavailable.
-- **Diagnostics — DOCKER LXC:**
+```bash
+systemctl --no-pager --full status docker
+journalctl -u docker --since=-30min --no-pager
+docker info
+df -hT
+```
 
-  ```bash
-  systemctl --no-pager --full status docker
-  journalctl -u docker --since=-30min --no-pager
-  df -hT
-  ```
+Review the first daemon error, recent package changes, storage capacity, and LXC restrictions. Restore only the last known Docker configuration or LXC setting that changed.
 
-- **Likely cause:** invalid daemon config, unavailable storage, package/runtime problem, or host LXC restriction.
-- **Safe correction:** read the first service error; validate recent configuration edits and free space without deleting data. If a daemon configuration was changed, save a copy and revert only that change. Review LXC constraints with the Proxmox admin.
-- **Verify:** `systemctl is-active docker`; then `docker info` and `docker compose ps`.
+## Container restarting
 
-## Container repeatedly restarts
+```bash
+docker compose ps
+docker compose logs --tail=200 <service>
+docker inspect <container> --format '{{.State.ExitCode}} {{.State.Error}}'
+```
 
-- **Symptoms:** status changes to restarting/exited.
-- **Diagnostics — DOCKER COMPOSE:** `docker compose ps`; `docker compose logs --tail=200 <service>`; `docker inspect <container> --format '{{.State.ExitCode}} {{.State.Error}}'`.
-- **Likely cause:** invalid settings, inaccessible mount, failed dependency, migration error, or incompatible update.
-- **Safe correction:** read the app-specific error, verify the expected mount and environment values privately, and consult the image release notes. Do not delete its config volume.
-- **Verify:** service remains running and the application UI reports readiness.
+Check mount availability, environment values, database migration errors, and image compatibility. Preserve the container's configuration directory before recreating or rolling back.
 
-## Port conflict or inaccessible service
+## Service port inaccessible
 
-- **Symptoms:** bind error, connection refused, or service reachable only from some clients.
-- **Diagnostics:** `docker compose ps`; `ss -lntup`; inspect the container logs and effective port mapping.
-- **Likely cause:** another listener, incorrect host/container port mapping, app bound to loopback, or firewall/Tailscale policy.
-- **Safe correction:** identify the owner of the listening port; change only the conflicting service mapping after checking clients and firewall rules. Do not open ports broadly.
-- **Verify:** check local access first, then the intended tailnet path; confirm the actual mapping in `docker compose ps`.
+```bash
+docker compose ps
+docker ps --format 'table {{.Names}}\t{{.Ports}}'
+ss -lntup
+```
 
-## Incorrect volume mapping or missing media
+Confirm the container is listening on the expected port, Docker publishes the expected host mapping, and the LXC/firewall permits access. Test LAN access before tailnet access. Do not open a public port to diagnose private routing.
 
-- **Symptoms:** app sees an empty directory or cannot find files.
-- **Diagnostics:** `findmnt /data/media`; `ls -lah` on host path; `docker inspect <container>` for mounts; `docker compose exec <service> ls -lah <container-path>`.
-- **Likely cause:** wrong host source, missing LXC mount, typo in container path, or path differs between download client and manager.
-- **Safe correction:** compare the exact host and container paths. Back up Compose YAML before correcting one mapping. Keep shared download paths consistent across related apps.
-- **Verify:** read a known file from inside each relevant container and confirm the UI shows the expected folder.
+## Missing or empty media
+
+```bash
+findmnt /data/media
+ls -lah /data/media/library
+docker inspect <container>
+docker exec <container> ls -lah <container-media-path>
+```
+
+Confirm the LXC mount, host directory, Compose bind mount, container-visible path, and read permissions. The host path and container path are intentionally different in the Jellyfin mount.
 
 ## Permission denied
 
-- **Symptoms:** application can list but cannot create, rename, or delete files.
-- **Diagnostics:** `id media`; `stat -c '%A %a %u:%g %n' <path>`; `docker compose exec <service> id`; inspect file owner and device group.
-- **Likely cause:** mismatched numeric UID/GID, mode/umask, read-only mapping, or container user mismatch.
-- **Safe correction:** identify the process identity and exact failing directory first. Adjust only that directory after a backup; avoid broad recursive `chown`/`chmod`.
-- **Verify:** perform the intended operation as the container process and inspect resulting ownership.
+```bash
+id media
+stat -c '%A %a %u:%g %n' <host-path>
+docker exec <container> id
+docker exec <container> stat -c '%A %a %u:%g %n' <container-path>
+```
 
-## Download path mismatch
+Compare the container process UID/GID with directory owner, group, and mode. Correct only the failing directory after a backup. Avoid recursive permission changes unless the entire intended directory tree is known to require the change.
 
-- **Symptoms:** download client reports completion but manager cannot import, or path does not exist.
-- **Diagnostics:** inspect download category paths in both UIs; compare mount destinations with `docker inspect`; list the same path from each container.
-- **Likely cause:** containers map the same host directory to different in-container paths or use inconsistent category destinations.
-- **Safe correction:** align container-visible paths and app root/category settings. Do not delete or move completed downloads during diagnosis.
-- **Verify:** test with a small known file and confirm the manager imports it without changing unrelated data.
+## Download cannot import
+
+1. Inspect the download client's category and completed-folder settings.
+2. Inspect Radarr, Sonarr, or Lidarr's root folder and download-client settings.
+3. Confirm both containers can see the same host directory.
+4. List the file inside each container.
+5. Test the manager's download-client connection.
+
+Do not move or delete completed downloads while diagnosing path differences.
 
 ## Database corruption
 
-- **Symptoms:** database errors, failed startup, missing records, or integrity-check messages.
-- **Diagnostics:** application logs and its official database recovery documentation; identify the DB engine and exact data path before action.
-- **Likely cause:** interrupted writes, storage exhaustion, incompatible rollback, or filesystem issue.
-- **Safe correction:** stop only the affected app, preserve a copy of the complete current data directory, and restore a known-good application-consistent backup. Never run cleanup or repair commands against the only copy.
-- **Verify:** start the app, check logs and records, then take and test a fresh backup.
+Stop only the affected application and preserve the full data directory. Review logs and the application's official integrity or restore process. Restore a known-good application-consistent backup rather than attempting repairs against the only copy.
 
-The user-reported Jellyfin incident and retained copies are recorded in [backup and recovery](backup-and-recovery.md#jellyfin-recovery-incident-2026-12-20). Preserve both until a replacement backup has been restored and verified.
+Jellyfin's 2026-12-20 SQLite incident and recovery copies are documented in [Backup and Recovery](backup-and-recovery.md#jellyfin-recovery-record-2026-12-20).
 
-## Jellyfin hardware acceleration or Intel GPU permissions
+## Jellyfin hardware transcoding unavailable
 
-- **Symptoms:** transcode falls back to software or Jellyfin reports device access errors.
-- **Diagnostics:** inspect `/dev/dri` on Proxmox, LXC, and Jellyfin container; check `getent group video render`, `id abc`, and Jellyfin transcode logs.
-- **Likely cause:** device passthrough absent at one layer, changed device numbering, wrong numeric groups, driver/API mismatch, or unsupported codec.
-- **Safe correction:** verify each layer and grant only necessary device/group access. Do not use privileged mode as a shortcut. UHD 620 has no AV1 hardware decode/encode.
-- **Verify:** run a supported H.264 QSV/VAAPI test and confirm hardware activity in Jellyfin. HDR tone mapping and all codecs remain unverified.
+```bash
+ls -l /dev/dri
+getent group video
+getent group render
+docker exec jellyfin id abc
+docker exec jellyfin ls -l /dev/dri
+docker compose logs --tail=100 jellyfin
+```
 
-## Application integration failure
+Verify device passthrough in Proxmox, the LXC, Compose, and the Jellyfin container. Confirm GIDs 44 and 992. Force a supported transcode and inspect Jellyfin logs. Do not enable AV1 hardware acceleration for the UHD 620.
 
-- **Symptoms:** service connection test fails or requests do not reach the manager.
-- **Diagnostics:** confirm both containers are up; verify the service URL from the caller's network namespace, application API settings, credentials, and logs.
-- **Likely cause:** wrong hostname/port, different Docker networks, invalid key, DNS issue, or integration not enabled.
-- **Safe correction:** use the correct service name on the shared Docker network where applicable; update credentials privately. Do not publish API keys in logs or Git.
-- **Verify:** rerun the built-in connection test and observe a harmless test action.
+## Disk exhaustion
 
-## DNS resolution failure
+```bash
+df -hT
+du -xhd1 /var/lib/docker /opt/docker /data/media 2>/dev/null
+docker system df
+findmnt /data/media
+```
 
-- **Symptoms:** a configured hostname does not resolve.
-- **Diagnostics:** `getent hosts <name>`; `cat /etc/resolv.conf`; `ip route`; `tailscale status`.
-- **Likely cause:** incorrect DNS resolver, stale record, disconnected Tailscale client, or search-domain mismatch.
-- **Safe correction:** compare client DNS with the intended AdGuard/Tailscale settings. Do not change router-wide DNS until you have a rollback path.
-- **Verify:** resolve the intended hostname and confirm its returned address before testing a service port.
+Confirm `/data/media` is mounted before starting media applications. Do not prune Docker volumes as a first response. Stop runaway writers, rotate logs, or remove only disposable data identified as safe.
 
 ## Tailscale access failure
 
-- **Symptoms:** LAN access works but remote tailnet access fails.
-- **Diagnostics:** `tailscale status` and `tailscale ip -4` on the relevant Tailscale device; check ACLs and host firewall policy.
-- **Likely cause:** device offline/unauthorized, wrong tailnet IP, ACL denial, or service bound only to loopback.
-- **Safe correction:** restore the intended private routing/authorization; do not make the service publicly accessible to bypass a tailnet issue.
-- **Verify:** access only from an authorized tailnet client and confirm the service's actual published port.
+```bash
+tailscale status
+tailscale ip -4
+```
 
-## Disk space exhaustion
+From an authorized tailnet client, verify device authorization, ACLs, DNS, and the service's private tailnet address. Confirm the container is listening and published. Do not expose an application publicly to resolve an ACL or tailnet routing problem.
 
-- **Symptoms:** containers fail to write, databases become unhealthy, or updates fail.
-- **Diagnostics:** `df -hT`; `du -xhd1 /var/lib/docker /opt/docker /data/media 2>/dev/null`; `docker system df`.
-- **Likely cause:** logs, images, database growth, downloads, or an unexpectedly absent media mount causing writes to the LXC root disk.
-- **Safe correction:** confirm the relevant filesystem and mount before deleting anything. Stop runaway writers; rotate logs or remove only data identified as disposable. Never prune volumes blindly.
-- **Verify:** check free space on the affected filesystem and ensure `/data/media` is mounted before restarting affected apps.
+## DNS failure
 
-## Compose configuration error
+```bash
+getent hosts <private-name>
+cat /etc/resolv.conf
+ip route
+```
 
-- **Symptoms:** YAML parse error, missing variable warning, or service fails to create.
-- **Diagnostics — DOCKER COMPOSE:** `docker compose config` and `docker compose config --services` (treat rendered output as sensitive).
-- **Likely cause:** indentation/type error, absent `.env` value, invalid port/mount syntax, or unsupported option.
-- **Safe correction:** compare against a private backup and validate the offending service. Do not replace the full project with an unverified example.
-- **Verify:** `docker compose config` succeeds, then start only the intended service and inspect its logs.
+Confirm the device resolver, AdGuard Home settings, Tailscale DNS, and private name record. Test the resolved address before changing a firewall or published port.
+
+## Compose configuration failure
+
+```bash
+docker compose config
+docker compose config --services
+docker compose ps
+```
+
+Review environment interpolation, YAML indentation, mount syntax, service names, and private values. Restore the last known Compose file if a recent edit introduced the failure. Start one affected service and inspect its logs.

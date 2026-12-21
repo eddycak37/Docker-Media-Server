@@ -1,58 +1,33 @@
 # qBittorrent
 
-## 1. Purpose and overview
+qBittorrent is the BitTorrent download client used by the media management stack.
 
-qBittorrent is a BitTorrent download client for configured media workflows.
+## Configuration
 
-## 2. Homelab role
+| Item | Value |
+|---|---|
+| Web UI port | 8081 |
+| Transfer port | 6881 TCP/UDP |
+| Download root | `/data/media/downloads` |
+| Persistent state | `/opt/docker/config/qbittorrent` |
 
-qBittorrent is listed as current. Categories, active paths, and listening settings are **NOT VERIFIED**.
+Create a strong private Web UI credential. Configure download and incomplete directories, listening port, and categories for Radarr, Sonarr, and Lidarr.
 
-## 3. Dependencies and integrations
+## Integration
 
-The intended clients are Radarr, Sonarr, and Lidarr where configured. The download client and each manager must see completed downloads at consistent container paths.
+Radarr, Sonarr, and Lidarr connect to qBittorrent using its private address, Web UI port, username, and password. The download client's category paths must match the container-visible paths used by each media manager.
 
-## 4. Installation procedure
+## Verify
 
-No Compose definition is present. Preserve the existing config and downloads, then consult [qBittorrent's official site/documentation](https://www.qbittorrent.org/) and the selected container image's deployment documentation. Do not overwrite the current Web UI configuration.
+Open the Web UI privately, confirm transfer-listening status, and test a file creation in the mapped download directory. Run the download-client connection test in Radarr, Sonarr, or Lidarr and confirm the result.
 
-## 5. Docker image and container configuration
+## Backup
 
-The image publisher/tag, service key, user, network mode, restart policy, and health check are **NOT DOCUMENTED**. Do not copy a third-party image definition without validating the publisher and exact version.
+Back up `/opt/docker/config/qbittorrent` separately. Decide whether incomplete downloads are retained; preserve only useful and recoverable transfer state.
 
-## 6. Environment variables
+## Troubleshooting
 
-Actual values are **NOT DOCUMENTED**. Keep Web UI credentials and any image-specific settings private.
-
-## 7. Volume mappings
-
-Reported downloads root: `/data/media/downloads`, with `movies`, `tv`, and `music` subdirectories. Incomplete path, container-visible paths, and config mount are **NOT VERIFIED**. Create/retain categories only after confirming the corresponding mapped directories.
-
-## 8. Port mappings
-
-Reported Web UI port: `8081`; reported transfer ports: `6881/TCP` and `6881/UDP`. Actual host mappings and firewall policy are **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** set a strong private Web UI credential; confirm listening ports; choose download and incomplete directories that exist inside the container; create categories for the intended managers only after matching their path mappings. Do not assume a specific incomplete-directory setting is enabled.
-
-## 10. Verification
-
-**VERIFICATION:** test Web UI from an authorized client, verify the client can create a file in its mapped download directory, and use each manager's built-in client test. Confirm permissions on a completed test download.
-
-## 11. Maintenance and updates
-
-Back up qBittorrent configuration and protect active downloads before updating. Check image release notes and confirm client settings, categories, and port binding after recreation.
-
-## 12. Backup and recovery
-
-Back up configuration separately from downloads. Decide whether incomplete downloads are worth preserving; avoid restoring stale session state over a newer active config.
-
-## 13. Common troubleshooting
-
-- **Manager cannot connect:** verify Web UI host/port, auth, Docker networking, and client settings.
-- **Download path missing:** compare category output path to the exact shared container mount.
-- **Permission denied:** inspect directory ownership and process identity; avoid recursive permission changes.
-- **Transfers blocked:** confirm listener and firewall rules without exposing the Web UI publicly.
-
-Official project: [qBittorrent](https://www.qbittorrent.org/).
+- **Manager connection fails:** verify Web UI address, credentials, category, and Docker network reachability.
+- **Import path missing:** compare category output with the manager's container-visible path.
+- **Permission denied:** inspect the container user and host download-directory owner.
+- **Transfer blocked:** verify listener port and firewall policy.

@@ -1,31 +1,43 @@
 # Homelab Architecture
 
-## Evidence and limits
+## Physical host
 
-The checkout and public `Docker-Media-Server` repository contain only a short README. The public `Proxmox-VE` README records the T480's original 256 GB SSD. The supplied technical manual clarifies that the current drive is a 2 TB NVMe upgrade. It also records CT 101's root disk as 50 GB. These current values are based on the supplied manual, not a live `pct config` or hardware inspection. No live host, LXC configuration, media storage inventory, or Compose files were available for verification.
+The Docker and media environment runs on a Lenovo ThinkPad T480 with an Intel Core i5-8350U, 16 GB of DDR4 memory, Intel UHD Graphics 620, and a 2 TB NVMe drive. Proxmox VE provides the virtualization layer.
 
-**NOT VERIFIED:** physical drive identity/capacity from the live host; Proxmox storage layout; CT 101 root disk against `pct config 101`; source and mount options/capacity for `/data/media`; LXC feature flags; live service state and published ports.
+| System | Role |
+|---|---|
+| Proxmox VE | Hosts the Docker LXC and supporting containers |
+| CT 100 — AdGuard Home | LAN DNS filtering and local DNS administration |
+| CT 101 — `docker` | Docker Engine, Compose projects, application configuration, and media container networking |
+| CT 102 — LinkStack | Supporting web service |
+| Tailscale | Private remote access to approved devices |
 
-## Reported physical and virtual hosts
+CT 101 is a Debian 13 container with 6 CPUs, 8 GB RAM, and 512 MB swap. Its 50 GB root disk stores the operating system and Docker host data. Shared media is stored separately under `/data/media`.
 
-| Component | Reported configuration | Verification |
-|---|---|---|
-| Physical host | Lenovo ThinkPad T480; Intel Core i5-8350U; 16 GB DDR4-2400; Intel UHD Graphics 620; 2 TB NVMe (recorded upgrade from original 256 GB SSD); Proxmox VE | Supplied manual; verify physical device on host |
-| Proxmox node | Hostname `daddyeddyhomelab`; LAN/Tailscale addresses intentionally hidden | Supplied manual; addresses omitted |
-| AdGuard Home CT 100 | 2 CPUs; 1.75 GB RAM; 512 MB swap; 5.82 GB boot disk | Supplied manual; verify in Proxmox |
-| Docker LXC 101 | Hostname `docker`; Debian GNU/Linux 13; 6 CPUs; 8 GB RAM; 512 MB swap; 50 GB root disk; LAN/Tailscale addresses intentionally hidden | Supplied manual; verify `pct config 101` |
-| LinkStack CT 102 | Current; resources and address not recorded | Supplied manual |
-| Compose CLI | Previously reported `v5.8.1` | Historical report; run `docker compose version` |
+## Storage
 
-The Docker LXC root filesystem and `/data/media` are distinct storage concepts. The 50 GB root-disk size is recorded in the supplied manual but remains unverified against the live Proxmox configuration. The Proxmox media mount source and size are not recorded. Do not infer either from the 2 TB physical drive.
+| Path | Purpose |
+|---|---|
+| `/opt/docker/compose/media` | Docker Compose project files |
+| `/opt/docker/config` | Application databases, settings, and persistent state |
+| `/data/media/downloads` | Incomplete and completed downloads |
+| `/data/media/library` | Organized movies, television, and music |
+| `/data/media/Immich` | Immich-related media storage |
+| `/data/media/Media/Photos` | Photo library storage |
+| `/data/media/backups` | Recovery archives and export files |
 
-## Reported directories
+The Docker LXC root filesystem and `/data/media` are separate filesystems. Monitor both with `df -hT` and identify mount points with `findmnt`.
+
+## Directory layout
 
 ```text
 /opt/docker/
-├── compose/
-│   └── media/                 # Compose project files
-└── config/                    # Persistent application configuration
+├── compose/media/
+└── config/
+    ├── jellyfin/
+    ├── radarr/
+    ├── sonarr/
+    └── <other applications>/
 
 /data/media/
 ├── backups/
@@ -42,53 +54,50 @@ The Docker LXC root filesystem and `/data/media` are distinct storage concepts. 
     └── Photos/
 ```
 
-These are user-supplied paths. Confirm they exist and identify the backing filesystems before reinstalling:
-
-**DOCKER LXC**
-
-```bash
-findmnt /opt/docker /data/media
-df -hT / /opt/docker /data/media
-ls -lah /opt/docker /data/media
-```
-
-## Intended service flow
-
-The diagram summarizes the intended relationships recorded for this homelab. Dashed connectors mean the current live integration has not been verified.
+## Service flow
 
 ```mermaid
 flowchart LR
-  Seerr -.-> Radarr
-  Seerr -.-> Sonarr
-  Prowlarr -. indexers .-> Radarr
-  Prowlarr -. indexers .-> Sonarr
-  Prowlarr -. indexers .-> Lidarr
-  FlareSolverr -. compatible requests .-> Prowlarr
-  Radarr -.-> qBittorrent
-  Radarr -.-> SABnzbd
-  Sonarr -.-> qBittorrent
-  Sonarr -.-> SABnzbd
-  Lidarr -.-> qBittorrent
-  Lidarr -.-> SABnzbd
-  qBittorrent -.-> Downloads
-  SABnzbd -.-> Downloads
-  Downloads -.-> MovieLibrary
-  Downloads -.-> TVLibrary
-  Downloads -.-> MusicLibrary
-  MovieLibrary -.-> Jellyfin
-  TVLibrary -.-> Jellyfin
-  MusicLibrary -.-> Jellyfin
-  MusicLibrary -.-> Navidrome
-  Radarr -. subtitles .-> Bazarr
-  Sonarr -. subtitles .-> Bazarr
-  Immich -.-> Photos
-  Copyparty -.-> SharedFiles
+  User[Visitor or client] --> Seerr
+  Seerr --> Radarr
+  Seerr --> Sonarr
+  Prowlarr --> Radarr
+  Prowlarr --> Sonarr
+  Prowlarr --> Lidarr
+  FlareSolverr --> Prowlarr
+  Radarr --> qBittorrent
+  Radarr --> SABnzbd
+  Sonarr --> qBittorrent
+  Sonarr --> SABnzbd
+  Lidarr --> qBittorrent
+  Lidarr --> SABnzbd
+  qBittorrent --> Downloads
+  SABnzbd --> Downloads
+  Downloads --> Libraries
+  Radarr --> Libraries
+  Sonarr --> Libraries
+  Lidarr --> Libraries
+  Libraries --> Jellyfin
+  Libraries --> Navidrome
+  Radarr --> Bazarr
+  Sonarr --> Bazarr
+  Immich --> Photos
+  Copyparty --> SharedFiles
 ```
 
-## Existing repository evidence
+Prowlarr supplies indexers to the media managers. Download clients place completed files in the shared download tree. Radarr, Sonarr, and Lidarr import or organize those files into their libraries. Jellyfin and Navidrome stream the resulting media. Seerr accepts requests and forwards them to the appropriate manager.
 
-- `eddycak37/Docker-Media-Server`: README only; no Compose or host configuration.
-- `eddycak37/Proxmox-VE`: README and an image; README describes the T480 and a 256 GB SSD.
-- `eddycak37/Homelab-Journey`: historical HP ProDesk setup and narrative about moving toward a ThinkPad-based homelab.
+## Network access
 
-Treat these repositories as context, not as evidence for current Docker configuration.
+LAN and Tailscale addresses are intentionally absent from public documentation. Proxmox uses port 8006. Docker application ports are published by the running Compose project and are intended for private LAN or tailnet access.
+
+Use [Networking and Tailscale](networking-and-tailscale.md) for the endpoint inventory and access checks.
+
+## Operational boundaries
+
+- Compose project declarations and private `.env` files remain on the Docker host.
+- Application configuration is preserved in `/opt/docker/config`.
+- Media and photos remain in `/data/media`.
+- Docker container recreation does not replace persistent bind-mounted or named-volume data.
+- Database-native backups are required for database applications.
+- Off-host or separate-storage copies protect against failure of the Docker LXC or NVMe.

@@ -1,79 +1,61 @@
 # Docker Compose Management
 
-The reported media project directory is `/opt/docker/compose/media`; application configuration is kept separately under `/opt/docker/config`. No actual Compose YAML or `.env` files were available in the checkout, so service names, image tags, environment variables, health checks, networks, restart policies, and exact bind mounts are **NOT DOCUMENTED**.
+The media stack is managed from `/opt/docker/compose/media`. Persistent application state is stored separately in `/opt/docker/config`, and shared media is stored in `/data/media`.
 
-## Initial checks and project layout
+## Before changing the stack
 
-**DOCKER LXC**
+Enter the Docker LXC and move into the project:
 
 ```bash
-docker info
-docker context show
+cd /opt/docker/compose/media
 docker compose version
-ls -lah /opt/docker/compose/media /opt/docker/config
+docker compose ps
+docker compose config
 ```
 
-Keep deployment definitions in `/opt/docker/compose/media` and persistent application state in dedicated paths under `/opt/docker/config`. That separation lets you rebuild containers from declarations without mixing mutable databases and runtime state into the Compose project. Keep secret values in an untracked `.env` file or another protected secret store.
+Review rendered output carefully. `docker compose config` can expand private `.env` values, so do not paste the result into public logs or this repository.
 
-From the project directory, Compose automatically reads a `.env` file for interpolation unless a different project environment is specified. Environment values can appear in rendered output; protect access to `docker compose config` output and never paste secret-bearing output into issues or public logs.
+Keep the private environment file as `/opt/docker/compose/media/.env`, with restrictive permissions:
 
-Use stable container-side paths for shared downloads. If a download client sees a completed file at `/downloads/...` but a manager sees the same host data at another container path, path translation may fail and cause import/copy problems. Mount the same host source at the same container path in each related service where the application design supports it.
+```bash
+chmod 600 /opt/docker/compose/media/.env
+```
 
-## Common project commands
+The `.env` file supplies values such as PUID, PGID, timezone, credentials, and API keys. A real `.env` is never committed.
 
-Run these **DOCKER COMPOSE** commands from `/opt/docker/compose/media`:
+## Common commands
 
-| Command | Use |
+Run all project commands from `/opt/docker/compose/media`:
+
+| Command | Effect |
 |---|---|
-| `docker compose config` | Parse and render the project; review carefully because interpolated secrets may be present |
-| `docker compose up -d` | Create or recreate changed services and start the project in the background |
-| `docker compose down` | Stop and remove project containers and networks; named volumes are retained unless `-v` is added |
-| `docker compose restart` | Restart project services without pulling images or applying changed definitions |
-| `docker compose pull` | Download configured images; does not by itself replace running containers |
-| `docker compose ps` | Show project container state and published ports |
-| `docker compose logs -f --tail=100` | Follow recent project logs; Ctrl-C stops following, not the containers |
+| `docker compose config` | Validates and renders the Compose project |
+| `docker compose pull` | Downloads configured image versions |
+| `docker compose up -d` | Creates or recreates changed containers and starts the project |
+| `docker compose ps` | Lists container state and published ports |
+| `docker compose logs --tail=100` | Shows recent project logs |
+| `docker compose logs -f --tail=100 <service>` | Follows one service's logs |
+| `docker compose restart <service>` | Restarts one service |
+| `docker compose stop <service>` | Stops one service |
+| `docker compose down` | Stops and removes project containers and networks |
 
-Host-wide inspection, run in **DOCKER LXC**:
+`docker compose down` does not delete bind-mounted or named-volume data unless volumes are explicitly removed. Use `docker compose stop` or `restart` for routine, single-service recovery.
 
-```bash
-docker ps -a
-docker images
-docker stats
-```
+## Update one service
 
-`docker ps -a` includes stopped containers; `docker images` lists cached images; `docker stats` streams live resource usage. Stop `docker stats` with Ctrl-C.
-
-## One-service operations
-
-Replace `<service>` with the exact Compose service key from the private Compose file; it may differ from the displayed container name.
-
-**DOCKER COMPOSE**
+Back up the service and any database it uses before a version change:
 
 ```bash
-docker compose logs -f --tail=100 <service>
-docker compose restart <service>
+docker compose config
 docker compose pull <service>
 docker compose up -d <service>
 docker compose ps <service>
+docker compose logs --tail=100 <service>
 ```
 
-Review the changed service and its dependencies before `up -d`; Compose may recreate dependent services. Avoid `down` for a single-service restart.
+Replace `<service>` with the exact Compose service key. Review release notes for databases and major migrations before recreating the container.
 
-## Compose configuration choices
-
-- **Images:** pin deliberate versions where supported and record the selected version privately. Actual image names/tags are **NOT DOCUMENTED** here.
-- **Environment:** keep secrets out of YAML and Git. Set restrictive permissions on `.env`; do not commit real `.env` files.
-- **Container names:** avoid unnecessary fixed `container_name` values because they restrict project scaling and can collide.
-- **Ports:** publish only the required host ports. Compose mappings and effective firewall behavior are **NOT VERIFIED**; see [networking](networking-and-tailscale.md).
-- **Volumes:** use explicit host paths for durable configuration and data. Avoid anonymous volumes for data you expect to restore.
-- **Restart policy:** choose a policy intentionally (commonly `unless-stopped` for a home service); the active policies are **NOT DOCUMENTED**.
-- **User and groups:** match container process identity to actual directory ownership. Do not assume every image honors `PUID`/`PGID`; check that image's official documentation.
-- **Health checks:** define only checks supported by the image and verify what the check means; a container marked `running` is not proof its app is healthy.
-- **Networks:** use the project default network unless a verified integration requires a different arrangement. Do not expose internal databases to the LAN without need.
-
-## Updating safely
-
-**DOCKER COMPOSE**
+## Update the full project
 
 ```bash
 docker compose config
@@ -83,13 +65,34 @@ docker compose ps
 docker compose logs --tail=100
 ```
 
-Pulling downloads image layers but existing containers continue using their current image. `up -d` compares the configuration and image IDs and recreates services as needed. Back up databases and app state before major upgrades; consult each application's version-specific upgrade notes.
+Update one service at a time when the applications have databases or shared storage dependencies. Verify requests, downloads, imports, streaming, and photo jobs after the project changes.
 
-## Verification checklist
+## Mount and path rules
 
-- [ ] `docker compose config` succeeds with the intended environment.
-- [ ] No rendered secrets are being shared or committed.
-- [ ] Compose binds the expected host directories and ports.
-- [ ] Related apps see downloads using consistent in-container paths.
-- [ ] `docker compose ps` reports expected state after a change.
-- [ ] Application-level health is checked in its own UI/logs.
+- Mount `/opt/docker/config/<application>:/config` or its equivalent for persistent application state.
+- Mount `/data/media` consistently for services that share the download and library tree.
+- Use one container-visible path for completed downloads across clients and managers.
+- Keep media mounts read-only for services that only read libraries.
+- Do not use anonymous volumes for application databases or irreplaceable files.
+- Use a stable, deliberate image version and record resolved versions privately.
+
+Example format:
+
+```yaml
+volumes:
+  - /opt/docker/config/app:/config
+  - /data/media:/data
+```
+
+The exact host and container paths must be checked against the private running Compose project.
+
+## Inspect running containers
+
+```bash
+docker ps -a
+docker stats --no-stream
+docker inspect <container>
+docker compose ps
+```
+
+Use `docker inspect` to confirm mounts, device mappings, restart policy, networks, and published ports. Inspect only private output because environment and mount details can reveal configuration.

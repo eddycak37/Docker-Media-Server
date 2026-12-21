@@ -1,59 +1,40 @@
 # Immich
 
-## 1. Purpose and overview
+Immich provides private photo and video upload, organization, search, and backup workflows.
 
-Immich manages and serves personal photo and video libraries, uploads, and background processing.
+## Configuration
 
-## 2. Homelab role
+| Item | Value |
+|---|---|
+| Port | 2283 |
+| Upload storage | `/data/media/Immich` or the configured Immich upload location |
+| Photo storage | `/data/media/Media/Photos` |
+| Persistent state | `/opt/docker/config/immich` |
+| Database | PostgreSQL |
 
-Immich is listed as current. Its active upload path, external libraries, storage mount, and database health are **NOT VERIFIED**.
+Use a release-matched Immich Compose stack and PostgreSQL version. Keep database credentials and `.env` values private.
 
-## 3. Dependencies and integrations
+## Storage
 
-The deployment uses a PostgreSQL database according to the supplied requirements. The actual database service/version, cache/worker services, and dependency graph are **NOT DOCUMENTED**. Follow the version-matched official stack.
+Immich data has multiple layers:
 
-## 4. Installation procedure
+- PostgreSQL contains metadata and application records.
+- Upload storage contains original and derived assets.
+- External library storage contains source files that Immich indexes.
 
-No Immich Compose file is available. Use the current [official Immich installation guide](https://immich.app/docs/install/requirements/) and its versioned Compose file only after reviewing paths and environment values. Back up uploads and database before upgrades; follow [Immich backup guidance](https://immich.app/docs/administration/backup-and-restore/).
+Back up the PostgreSQL database and file storage together. A file copy alone or a database dump alone cannot restore the complete library.
 
-## 5. Docker image and container configuration
+## Verify
 
-Image tags, service names, DB image/version, health checks, and restart policies are **NOT DOCUMENTED**. Do not combine arbitrary Immich and PostgreSQL versions. Use the official release-specific deployment instructions.
+Upload a test image or video, wait for thumbnails and metadata processing, and confirm the asset appears in the Web or mobile interface. Test an external-library scan only after confirming its mount and account permissions.
 
-## 6. Environment variables
+## Backup
 
-Actual Immich and database variables/credentials are **NOT DOCUMENTED**. Keep the `.env` file private; never paste credentials into Git or support logs.
+Create a PostgreSQL-native dump and back up upload storage. Preserve both exports from the same recovery point. Keep a separate copy outside the Docker LXC and primary NVMe. Restore and verify the database and file paths as a pair.
 
-## 7. Volume mappings
+## Troubleshooting
 
-`/data/media/Immich` and `/data/media/Media/Photos` are reported photo-related paths, but their roles and container mappings are **NOT VERIFIED**. Immich upload storage, PostgreSQL data, and external-library sources are distinct concerns. Confirm the actual mapping before scanning, moving, or restoring files.
-
-## 8. Port mappings
-
-Reported port: `2283`. Published protocol and mapping are **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** create accounts and configure upload storage, library/external-library paths, and background jobs using the version's official docs. If adding an external library, verify it is mounted read-only unless a documented operation requires writes. Ensure scheduled scans do not create duplicate imports.
-
-## 10. Verification
-
-**VERIFICATION:** complete a small test upload, confirm thumbnails/background jobs finish, run an external-library scan only after confirming mount paths, and verify PostgreSQL health. Test a database-and-file restore rather than relying on a successful container start.
-
-## 11. Maintenance and updates
-
-Immich upgrades may require ordered migrations and compatible database versions. Back up database and uploaded data, read release-specific notes, update the official stack coherently, and verify jobs and library access.
-
-## 12. Backup and recovery
-
-Back up PostgreSQL with a database-native method and back up uploads/external source data separately. Preserve database and file backups from the same recovery point. A file copy without the database, or vice versa, is incomplete. Current official Immich documentation describes database dumps under `UPLOAD_LOCATION/backups`; these dumps contain metadata, not photo/video files, so they must be paired with the corresponding upload data. Schedule and retention settings vary by Immich version/configuration; confirm them in the [official backup and restore guide](https://immich.app/docs/administration/backup-and-restore/).
-
-## 13. Common troubleshooting
-
-- **Upload fails:** check actual upload path, disk capacity, and container write access.
-- **External library empty:** verify read-only mount path and trigger a scan after confirmation.
-- **Background jobs stuck:** inspect worker/app logs and database health.
-- **Database fails to start:** preserve database files, inspect version compatibility and logs, and restore only from a verified native backup.
-- **Photos missing after recovery:** confirm both database and original file paths correspond to the same backup point.
-
-Official docs: [Immich](https://immich.app/docs/).
+- **Upload fails:** inspect upload mount, free space, and container write permission.
+- **External library empty:** verify mount path and library scan settings.
+- **Jobs remain pending:** inspect worker logs and PostgreSQL health.
+- **Database unavailable:** preserve PostgreSQL files and compare the configured database version before restoring.

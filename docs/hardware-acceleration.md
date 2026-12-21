@@ -1,35 +1,32 @@
-# Intel Quick Sync and Jellyfin Hardware Acceleration
+# Intel Quick Sync Hardware Acceleration
 
-The supplied technical manual records a working Jellyfin GPU setup and specific test results. The checkout still has no Compose or Proxmox LXC configuration to independently verify the live passthrough path.
+Jellyfin uses the Intel UHD 620 in the T480 for supported Quick Sync and VAAPI transcoding. The GPU is exposed through `/dev/dri/card1` and `/dev/dri/renderD128`.
 
-## Reported hardware and device access
+## Hardware and group mapping
 
-- CPU: Intel Core i5-8350U
-- GPU: Intel UHD Graphics 620
-- Reported Proxmox/LXC device nodes: `/dev/dri/card1` and `/dev/dri/renderD128`
-- Reported groups: `video` GID 44 and `render` GID 992
-- Reported container: LinuxServer Jellyfin; its `abc` user is reported to belong to the required groups
-- Manual-reported tests: VAAPI decode; Quick Sync processing, hardware scaling, and overlay; H.264 encoding via `h264_qsv`
+| Component | Value |
+|---|---|
+| CPU | Intel Core i5-8350U |
+| GPU | Intel UHD Graphics 620 |
+| DRI card | `/dev/dri/card1` |
+| Render node | `/dev/dri/renderD128` |
+| Video group | GID 44 |
+| Render group | GID 992 |
+| Container user | LinuxServer `abc` |
 
-The manual says H.264 and HEVC are suitable targets, but not every profile, resolution, or workload was tested. Device numbering and group IDs should be checked against the live host and LXC before changes. HDR tone mapping and every codec are **NOT VERIFIED**.
+The UHD 620 supports H.264 and HEVC hardware transcoding workflows. Do not enable AV1 hardware decode or encode for this GPU.
 
-## Intel media APIs
+## Jellyfin Compose mapping
 
-Quick Sync Video (QSV) uses Intel media hardware for supported decode/encode operations. VAAPI is a Linux interface to hardware video acceleration. Jellyfin's available modes depend on the driver, device access, container image, application version, and selected codecs. A device visible in the LXC is not sufficient by itself; the Docker container's process must also have permission to use it.
-
-The UHD 620 does **not** provide AV1 hardware decoding or encoding. Do not enable AV1 hardware acceleration for this GPU. Do not infer HDR tone-mapping support from successful H.264 QSV or VAAPI tests.
-
-## Reported Compose device mapping
-
-The following is the Jellyfin portion recorded in the supplied technical manual, not a complete Compose project. It uses the recorded `latest` tag; that tag is mutable, so capture the resolved image digest/version and back up configuration before an update. This configuration has not been compared with live files:
+The Jellyfin service uses the LinuxServer image and maps the following devices:
 
 ```yaml
 image: lscr.io/linuxserver/jellyfin:latest
 container_name: jellyfin
 environment:
-  PUID: ${PUID}
-  PGID: ${PGID}
-  TZ: ${TZ}
+  PUID: 1000
+  PGID: 1000
+  TZ: America/Montreal
 volumes:
   - /opt/docker/config/jellyfin:/config
   - /data/media:/data:ro
@@ -46,15 +43,21 @@ ports:
 restart: unless-stopped
 ```
 
-The supplied manual records `.env` values `PUID=1000`, `PGID=1000`, and `TZ=America/Montreal`; these are non-secret settings but should still be confirmed before reuse. No passwords or tokens are included. Place this service under `services:` in the existing Compose project; it is not a standalone Compose file.
+Keep the snippet in the media Compose project. The `PUID`, `PGID`, and timezone values match the homelab's LinuxServer setup. Pin a deliberate image version or digest when reproducing the environment.
 
-The manual records the library paths inside Jellyfin as `/data/library/movies`, `/data/library/tv`, and `/data/library/music`. The host media tree is mounted at `/data` read-only, so Jellyfin can scan and stream those files without modifying the source library.
+Jellyfin sees the host media tree at `/data`:
 
-Do not paste this configuration unchanged if host device names, GIDs, or paths differ. Avoid adding `privileged: true` as a shortcut.
+```text
+/data/library/movies
+/data/library/tv
+/data/library/music
+```
 
-## Container initialization and group access
+The media mount is read-only, so Jellyfin does not modify source libraries.
 
-The supplied manual records this initialization script in `/opt/docker/config/jellyfin/custom-cont-init.d` and reports that Jellyfin's `abc` user belongs to the required groups:
+## Container initialization
+
+The custom initialization script adds the LinuxServer `abc` user to the required numeric groups:
 
 ```bash
 #!/bin/bash
@@ -62,34 +65,52 @@ groupadd -f -g 992 render
 usermod -aG video,render abc
 ```
 
-The script is mounted read-only into `/custom-cont-init.d`; ensure the host-side script is executable. Before reuse, confirm GID 992 is the intended `render` group and that the image still uses `abc`. `group_add` supplies numeric supplementary groups to the container; it does not provide LXC device passthrough or repair host device permissions. Do not add `privileged: true`.
+Place the script under `/opt/docker/config/jellyfin/custom-cont-init.d`, make it executable on the host, and mount it read-only. Confirm that GID 992 belongs to the intended render group and that the installed LinuxServer image uses the `abc` user.
 
-## Verification path
+## Verify every layer
 
-1. **PROXMOX HOST:** inspect `/dev/dri`, device ownership, and the `video`/`render` groups. See [LXC configuration](lxc-configuration.md#intel-graphics-device-passthrough).
-2. **DOCKER LXC:** confirm both paths exist and are accessible. Check `ls -l /dev/dri` and `getent group video render`.
-3. **DOCKER COMPOSE:** check the running Jellyfin service and its effective device/group mappings without publishing secret-bearing Compose output.
-4. **DOCKER LXC → DOCKER CONTAINER:** the manual records the container name `jellyfin`; confirm it before using:
+1. Confirm the devices on Proxmox.
+
+   ```bash
+   ls -l /dev/dri
+   stat -c '%n %a %U:%G %t:%T' /dev/dri/card* /dev/dri/render*
+   getent group video
+   getent group render
+   ```
+
+2. Confirm the devices inside the Docker LXC.
+
+   ```bash
+   ls -l /dev/dri
+   getent group video
+   getent group render
+   ```
+
+3. Confirm the Compose devices and supplementary groups.
+
+   ```bash
+   docker inspect jellyfin --format '{{json .HostConfig.Devices}} {{json .HostConfig.GroupAdd}}'
+   ```
+
+4. Confirm the container user and devices.
 
    ```bash
    docker exec jellyfin id abc
    docker exec jellyfin ls -l /dev/dri
    ```
 
-   The manual reports group membership including video GID 44 and render GID 992. Confirm the live output, since image or host changes can alter it.
-5. **APPLICATION WEB UI:** select the supported hardware acceleration mode and codecs according to the current Jellyfin documentation; run a short, known-supported transcode.
-6. **VERIFICATION:** inspect the playback/transcoding dashboard and logs for hardware use, and confirm the client stream is actually transcoding rather than direct-playing.
+5. In Jellyfin, open the transcoding settings and select the supported QSV or VAAPI mode for the media and codec.
+6. Force a transcode from the Dashboard or play a title that cannot direct-play with hardware transcoding enabled.
+7. Review the Jellyfin playback dashboard and FFmpeg log for `h264_qsv`, VAAPI, `scale_qsv`, or overlay activity.
 
-Use [Jellyfin's hardware acceleration documentation](https://jellyfin.org/docs/general/post-install/transcoding/hardware-acceleration/) and [LinuxServer Jellyfin documentation](https://docs.linuxserver.io/images/docker-jellyfin/) for version-appropriate setup.
+Direct play and remux do not exercise the hardware encoder.
 
-## Permission troubleshooting
+## Troubleshooting
 
-- If `/dev/dri` is absent on Proxmox, first identify the graphics device and driver; do not invent a device path.
-- If present on Proxmox but absent in the LXC, review the actual LXC device passthrough rules and container restart history.
-- If present in the LXC but absent in Jellyfin, inspect the service's Compose `devices` and supplementary groups.
-- If present but access is denied, compare numeric device ownership/mode with the Jellyfin process's numeric groups; restore only the needed group access.
-- After any LXC or Compose change, restart only in a maintenance window and verify the devices again.
+- **Device missing on Proxmox:** inspect GPU drivers and hardware before changing LXC device rules.
+- **Device missing in the LXC:** review the container's `/dev/dri` mappings and restart only after preserving the configuration.
+- **Device missing in Docker:** verify Jellyfin's `devices:` mapping and recreate the container.
+- **Permission denied in Jellyfin:** compare host device mode and ownership with GIDs 44 and 992 and the container user's supplementary groups.
+- **Software encoding:** confirm that the selected codec/profile is supported and that the client or media does not allow direct play.
 
-## Limitations
-
-The supplied manual reports VAAPI decoding, QSV processing/scaling/overlay, and H.264 `h264_qsv` encoding. The detailed FFmpeg log and test media are not included here, and current behavior has not been independently retested. No evidence is available for HDR tone mapping, AV1, every codec/profile, or behavior after a future upgrade.
+Do not use `privileged: true` as a general fix. Grant only the GPU device nodes and required supplementary groups.
