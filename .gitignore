@@ -1,0 +1,17 @@
+# Secrets and local environment overrides
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+
+# Runtime data, databases, logs, and backups do not belong in this documentation repo
+data/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.tar
+*.tar.gz
+*.dump
