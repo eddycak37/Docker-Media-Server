@@ -118,8 +118,8 @@ LAN addresses, Tailscale addresses, API keys, provider credentials, database pas
 
 Do not commit real `.env` files, secrets, databases, media, logs, or backups. Keep private deployment values in the Docker host and back them up in an encrypted, access-controlled location.
 
-## Legacy and former systems
+## Separate and historical systems
 
 - **Nextcloud** was replaced by Copyparty.
-- **Mealie** was removed and may be redeployed later.
+- **Mealie** is now installed and documented in its [dedicated repository](https://github.com/eddycak37/Mealie); its configuration is maintained there rather than duplicated here.
 - **TrueNAS** is retained as historical homelab context only.

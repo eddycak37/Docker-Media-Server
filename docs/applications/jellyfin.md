@@ -29,6 +29,17 @@ Jellyfin uses PUID 1000, PGID 1000, and timezone `America/Montreal`. It also use
 
 The media mount is read-only. Add each library once and select the library type that matches the content.
 
+## Apple clients
+
+Streamyfin on the iPad Air (5th generation) and iPhone connects to the same Jellyfin server; these are two clients, not separate servers or libraries.
+
+| Device | Client | Server address | Libraries |
+|---|---|---|---|
+| iPad Air (5th generation) | Streamyfin | `http://100.115.208.74:8096` | Movies, television, and music |
+| iPhone | Streamyfin | `http://100.115.208.74:8096` | Movies, television, and music |
+
+This Tailscale address is reachable when the device is connected to and authorized on the tailnet. For local-network-only access, use the private Docker LXC address with port 8096, for example `http://<Docker-LXC-LAN-IP>:8096`; the LAN address is intentionally not published here. The iPhone also uses Finamp for music through Navidrome; see the [Navidrome guide](navidrome.md).
+
 ## Verify
 
 1. Open the private Jellyfin address on port 8096.

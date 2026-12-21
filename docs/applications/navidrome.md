@@ -10,7 +10,13 @@ Navidrome is the self-hosted music streaming service for the organized music lib
 | Music library | `/data/media/library/music` |
 | Persistent state | `/opt/docker/config/navidrome` |
 
-Navidrome scans music metadata and serves it to Subsonic-compatible clients such as Amperfy. Use private accounts and restrict public access.
+Navidrome scans music metadata and serves it to Subsonic-compatible clients. I use Finamp on my iPhone to listen to this library, so my music client connects to the library I host rather than a separate music service.
+
+## iPhone with Finamp
+
+Configure Finamp to connect to the Navidrome server at `http://100.115.208.74:4533`. This is the Docker LXC's Tailscale address and Navidrome's service port; connect the iPhone to Tailscale and authorize it on the tailnet before using this endpoint remotely.
+
+For local-network-only access, use the private Docker LXC address with port 4533, for example `http://<Docker-LXC-LAN-IP>:4533`. The LAN address is intentionally left as a placeholder rather than published in this repository. Use the account configured in Navidrome; do not put credentials in the client endpoint or in this documentation.
 
 ## Library
 
