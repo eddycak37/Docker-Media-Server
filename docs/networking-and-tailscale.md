@@ -1,6 +1,6 @@
 # Networking and Tailscale
 
-The homelab uses private LAN access and Tailscale for authorized remote access. Public IP addresses, Tailscale addresses, ACL details, authentication keys, and DNS names are kept outside this repository.
+The homelab uses private LAN access and Tailscale for authorized remote access. Public IP addresses, private Tailscale addresses, ACL details, authentication keys, and private DNS names are kept outside this repository.
 
 ## Hosts
 
@@ -8,7 +8,8 @@ The homelab uses private LAN access and Tailscale for authorized remote access. 
 |---|---|
 | Proxmox | LAN address and port 8006 |
 | AdGuard Home — CT 100 | LAN DNS and administrative interface |
-| Docker LXC — CT 101 | Private Docker service ports |
+| Docker LXC — CT 101 | Private Docker service ports and Tailscale Funnel |
+| LinkStack — CT 102 | Internal HTTP service on port 80 |
 | Tailscale device | Private tailnet address |
 
 No MagicDNS name is configured. Add private endpoints to an authorized local inventory rather than publishing them in Git.
@@ -65,6 +66,14 @@ tailscale ip -4
 ```
 
 Test private access from an authorized tailnet device, not from a public network. Tailscale ACLs, DNS settings, and authorized devices control whether remote clients can reach the Docker LXC.
+
+## Public Funnel endpoint
+
+The Docker LXC (CT 101) provides the Tailscale Funnel connection for LinkStack. Funnel listens on HTTPS port 443 and forwards incoming requests to the LinkStack service hosted separately in CT 102 over HTTP port 80:
+
+[https://docker.tailecf1e4.ts.net/](https://docker.tailecf1e4.ts.net/)
+
+LinkStack is not a Docker container or an application in this repository's Docker Compose project. The owner confirmed that this public endpoint is tested and working; the agent did not independently test external access.
 
 ## Firewall rules
 

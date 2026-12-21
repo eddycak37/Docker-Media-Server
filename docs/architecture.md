@@ -9,7 +9,7 @@ The Docker and media environment runs on a Lenovo ThinkPad T480 with an Intel Co
 | Proxmox VE | Hosts the Docker LXC and supporting containers |
 | CT 100 — AdGuard Home | LAN DNS filtering and local DNS administration |
 | CT 101 — `docker` | Docker Engine, Compose projects, application configuration, and media container networking |
-| CT 102 — LinkStack | Supporting web service |
+| CT 102 — LinkStack | Separately hosted web service on internal HTTP port 80 |
 | Tailscale | Private remote access to approved devices |
 
 CT 101 is a Debian 13 container with 6 CPUs, 8 GB RAM, and 512 MB swap. Its 50 GB root disk stores the operating system and Docker host data. Shared media is stored separately under `/data/media`.
@@ -90,6 +90,8 @@ Prowlarr supplies indexers to the media managers. Download clients place complet
 ## Network access
 
 LAN and Tailscale addresses are intentionally absent from public documentation. Proxmox uses port 8006. Docker application ports are published by the running Compose project and are intended for private LAN or tailnet access.
+
+The Docker LXC in CT 101 also provides the Tailscale Funnel connection for LinkStack. The public HTTPS endpoint [https://docker.tailecf1e4.ts.net/](https://docker.tailecf1e4.ts.net/) on port 443 is owner-confirmed as tested and working; it forwards to the separately hosted LinkStack service in CT 102 over HTTP port 80. LinkStack is not part of the Docker Compose project.
 
 Use [Networking and Tailscale](networking-and-tailscale.md) for the endpoint inventory and access checks.
 
