@@ -1,17 +1,45 @@
-# Secrets and local environment overrides
+# Local environment and secrets
 .env
 .env.*
 !.env.example
 *.secret
+*.pem
+*.key
+*.crt
 secrets/
 
-# Runtime data, databases, logs, and backups do not belong in this documentation repo
+# Docker and application runtime data
 data/
+volumes/
 backups/
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+*.rdb
 *.log
 *.tar
 *.tar.gz
+*.tgz
+*.zip
 *.dump
+
+# Media and personal files
+/Media/
+/media/
+/photos/
+/Immich/
+*.mkv
+*.mp4
+*.avi
+*.mov
+*.mp3
+*.flac
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

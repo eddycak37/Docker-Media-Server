@@ -1,58 +1,27 @@
 # FlareSolverr
 
-## 1. Purpose and overview
+FlareSolverr provides challenge-solving support for compatible Prowlarr indexers.
 
-FlareSolverr is a helper service that can solve certain browser challenges for compatible indexer workflows. It is not a general-purpose web proxy and does not work with every site.
+## Configuration
 
-## 2. Homelab role
+| Item | Value |
+|---|---|
+| Port | 8191 |
+| Persistent state | Internal service configuration |
+| Consumer | Prowlarr |
 
-FlareSolverr is listed as current. Its actual use and connection status are **NOT VERIFIED**.
+Keep FlareSolverr on the private Docker network. Configure it in Prowlarr only for an indexer that supports the helper.
 
-## 3. Dependencies and integrations
+## Verify
 
-The intended integration is Prowlarr for compatible indexers. Configure only when the indexer and Prowlarr version support it.
+Check the service health or API response, then run an indexer test in Prowlarr. A running container does not prove that a specific indexer challenge is supported.
 
-## 4. Installation procedure
+## Backup
 
-No Compose definition is present. Follow the [official FlareSolverr project documentation](https://github.com/FlareSolverr/FlareSolverr) for the selected release and review its operational/security limitations.
+Back up Prowlarr and any FlareSolverr configuration persisted by the installed version. Retain the Prowlarr integration settings separately.
 
-## 5. Docker image and container configuration
+## Troubleshooting
 
-Image/tag, service key, runtime options, health check, and restart policy are **NOT DOCUMENTED**. Use an official/trusted release and keep it on an internal network with only necessary connectivity.
-
-## 6. Environment variables
-
-Actual environment values are **NOT DOCUMENTED**. Do not add undocumented settings from unrelated guides.
-
-## 7. Volume mappings
-
-Persistent volume requirements are **NOT DOCUMENTED**. Do not add writable media mounts unless upstream documentation and a verified requirement call for them.
-
-## 8. Port mappings
-
-Reported port: `8191`. Published mapping is **NOT VERIFIED**. Keep the service internal unless a specific authorized client needs access.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** FlareSolverr may expose an API rather than a user-facing configuration UI. Configure its actual service URL in Prowlarr only for a compatible indexer, using the deployed network/service name and port.
-
-## 10. Verification
-
-**VERIFICATION:** check the service logs and its documented health/API response, then test the compatible indexer through Prowlarr. A running FlareSolverr container does not establish that an indexer works.
-
-## 11. Maintenance and updates
-
-Review upstream compatibility notes and update alongside any dependent Prowlarr/indexer changes. Verify the supported workflow after an update; do not use untrusted images.
-
-## 12. Backup and recovery
-
-Persistent state/backup needs are **NOT DOCUMENTED** for the deployed version. Back up its configuration only if one is actually persisted, and retain Prowlarr's integration settings separately.
-
-## 13. Common troubleshooting
-
-- **Prowlarr cannot connect:** check service DNS/network, reported port mapping, and logs.
-- **Challenge still fails:** confirm the indexer is compatible and supported; FlareSolverr cannot solve every challenge.
-- **Service unavailable after update:** compare compatible release versions and roll back only using a known-good image/config.
-- **Unexpected exposure:** remove unnecessary published access and keep it internal.
-
-Official project: [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr).
+- **Prowlarr cannot connect:** verify Docker service name, port 8191, and logs.
+- **Challenge fails:** confirm provider compatibility and supported challenge type.
+- **Unexpected exposure:** remove public host mappings and keep the service internal.

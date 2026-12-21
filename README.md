@@ -1,71 +1,111 @@
-# Docker Homelab
+# Docker Media Server
 
-Welcome! This repository documents the Docker services in my Proxmox homelab and the steps I use to install, configure, maintain, and recover them.
+This repository documents the Docker-based media and file services running in my Proxmox homelab. It is written for a visitor who wants to understand the environment, operate its services safely, and recover them after a failure.
 
-The guides describe my recorded environment; they are not ready-to-run Compose files. Anything marked **NOT VERIFIED** should be checked against the live system before you rely on it.
+The Docker host is a Debian 13 LXC inside Proxmox. Application configuration is kept outside this repository in `/opt/docker/config`, Compose definitions are kept in `/opt/docker/compose/media`, and shared media and photo storage are kept under `/data/media`.
 
-## Contents
+## Start here
 
-- [Homelab at a glance](#homelab-at-a-glance)
-- [Services](#services)
-- [Guides](#guides)
-- [Architecture](#architecture)
-- [Project status](#project-status)
-- [Security and privacy](#security-and-privacy)
-- [Credits](#credits)
-
-## Homelab at a glance
-
-| Component | Recorded setup |
+| I want to... | Read |
 |---|---|
-| Hardware | Lenovo ThinkPad T480 · Intel Core i5-8350U · 16 GB RAM · Intel UHD Graphics 620 · 2 TB NVMe |
+| Understand the hardware, network, storage, and service relationships | [Architecture](docs/architecture.md) |
+| Open or update the running containers | [Compose management](docs/compose-management.md) |
+| Reinstall Docker Engine and Compose | [Docker installation](docs/docker-installation.md) |
+| Configure or repair the Docker LXC | [LXC configuration](docs/lxc-configuration.md) |
+| Diagnose ownership or mount problems | [Storage and permissions](docs/storage-and-permissions.md) |
+| Check ports and private remote access | [Networking and Tailscale](docs/networking-and-tailscale.md) |
+| Configure Jellyfin GPU transcoding | [Hardware acceleration](docs/hardware-acceleration.md) |
+| Perform routine maintenance | [Maintenance](docs/maintenance.md) |
+| Diagnose an outage or failed container | [Troubleshooting](docs/troubleshooting.md) |
+| Create and restore backups | [Backup and recovery](docs/backup-and-recovery.md) |
+
+## Running services
+
+### Media playback
+
+- [Jellyfin](docs/applications/jellyfin.md) — movies, television, and music streaming
+- [Navidrome](docs/applications/navidrome.md) — self-hosted music streaming
+
+### Requests and media management
+
+- [Seerr](docs/applications/seerr.md) — user media requests
+- [Radarr](docs/applications/radarr.md) — movies
+- [Sonarr](docs/applications/sonarr.md) — television
+- [Lidarr](docs/applications/lidarr.md) — music
+- [Bazarr](docs/applications/bazarr.md) — subtitles
+
+### Indexers and downloads
+
+- [Prowlarr](docs/applications/prowlarr.md) — indexer configuration and synchronization
+- [qBittorrent](docs/applications/qbittorrent.md) — BitTorrent downloads
+- [SABnzbd](docs/applications/sabnzbd.md) — Usenet downloads
+- [FlareSolverr](docs/applications/flaresolverr.md) — challenge handling for compatible indexers
+
+### Photos and files
+
+- [Immich](docs/applications/immich.md) — photo and video library
+- [Copyparty](docs/applications/copyparty.md) — shared file access
+- [MusicGrabber](docs/applications/musicgrabber.md) — authorized music acquisition
+
+## Homelab layout
+
+| Component | Configuration |
+|---|---|
+| Physical host | Lenovo ThinkPad T480 |
+| CPU | Intel Core i5-8350U |
+| Memory | 16 GB DDR4 |
+| Graphics | Intel UHD Graphics 620 |
+| Primary storage | 2 TB NVMe |
 | Hypervisor | Proxmox VE |
-| Docker host | Debian 13 in LXC 101 · 6 CPUs · 8 GB RAM · 512 MB swap |
-| Docker storage | 50 GB LXC root disk; media is stored separately |
-| Main directories | `/opt/docker/compose/media`, `/opt/docker/config`, `/data/media` |
+| AdGuard Home | CT 100 |
+| Docker host | Debian 13 LXC 101 |
+| Docker LXC allocation | 6 CPUs, 8 GB RAM, 512 MB swap |
+| Docker root disk | 50 GB |
+| Shared media storage | `/data/media` |
+| Application state | `/opt/docker/config` |
+| Compose project | `/opt/docker/compose/media` |
 
-These details come from my technical manual and have not been independently checked against the live host. See the [architecture guide](docs/architecture.md) for what is verified and what still needs confirmation.
+The Docker LXC and shared media storage are separate resources. Never assume that available space on `/data/media` is also available on the 50 GB LXC root disk.
 
-## Services
+## How the data is organized
 
-| Area | Applications |
-|---|---|
-| Media | [Jellyfin](docs/applications/jellyfin.md) · [Seerr](docs/applications/seerr.md) |
-| Media management | [Radarr](docs/applications/radarr.md) · [Sonarr](docs/applications/sonarr.md) · [Lidarr](docs/applications/lidarr.md) · [Bazarr](docs/applications/bazarr.md) · [Prowlarr](docs/applications/prowlarr.md) |
-| Downloads | [qBittorrent](docs/applications/qbittorrent.md) · [SABnzbd](docs/applications/sabnzbd.md) |
-| Music | [Navidrome](docs/applications/navidrome.md) · [MusicGrabber](docs/applications/musicgrabber.md) |
-| Photos and files | [Immich](docs/applications/immich.md) · [Copyparty](docs/applications/copyparty.md) |
-| Networking support | [FlareSolverr](docs/applications/flaresolverr.md) |
+```text
+/opt/docker/
+├── compose/media/       # Compose project and private environment files
+└── config/              # Persistent application state
 
-Each application guide summarizes its purpose, recorded setup, integrations, verification, maintenance, backup, and common troubleshooting. Unknown configuration values are called out instead of guessed.
+/data/media/
+├── backups/             # Protected recovery copies
+├── downloads/
+│   ├── movies/
+│   ├── tv/
+│   └── music/
+├── library/
+│   ├── movies/
+│   ├── tv/
+│   └── music/
+├── Immich/
+└── Media/Photos/
+```
 
-## Guides
+## Operating principles
 
-| Topic | Guide |
-|---|---|
-| System overview | [Architecture and service flow](docs/architecture.md) |
-| Proxmox | [LXC configuration](docs/lxc-configuration.md) |
-| Docker | [Engine and Compose installation](docs/docker-installation.md) · [Compose management](docs/compose-management.md) |
-| Files and storage | [Storage and permissions](docs/storage-and-permissions.md) |
-| Remote access | [Networking and Tailscale](docs/networking-and-tailscale.md) |
-| Jellyfin GPU | [Intel Quick Sync](docs/hardware-acceleration.md) |
-| Recovery | [Backups and recovery](docs/backup-and-recovery.md) |
-| Upkeep | [Maintenance](docs/maintenance.md) · [Troubleshooting](docs/troubleshooting.md) |
+1. Start from a private inventory of IP addresses, credentials, and storage IDs.
+2. Back up application state before upgrades or database changes.
+3. Keep service data on persistent bind mounts or named volumes.
+4. Use consistent container-visible paths for download clients and media managers.
+5. Publish only the ports that need to be reachable.
+6. Protect Tailscale and LAN access with authorization and firewall rules.
+7. Test restores; an archive that has never been restored is not a recovery plan.
 
-## Architecture
+## Security
 
-See the [service-flow diagram](docs/architecture.md#intended-service-flow) for the intended relationships between request management, indexers, download clients, media libraries, streaming, photos, and file sharing. Connections are marked unverified unless confirmed in the live applications.
+LAN addresses, Tailscale addresses, API keys, provider credentials, database passwords, authentication secrets, and private keys are intentionally excluded from this public repository.
 
-## Project status
+Do not commit real `.env` files, secrets, databases, media, logs, or backups. Keep private deployment values in the Docker host and back them up in an encrypted, access-controlled location.
 
-**Current, according to my inventory:** Docker Engine and Compose, plus the applications listed above. Live installation status is not independently verified here.
+## Legacy and former systems
 
-**Historical or retired:** Nextcloud was replaced by Copyparty; Mealie was removed and may be redeployed later; TrueNAS belongs to an earlier homelab generation.
-
-## Security and privacy
-
-LAN and Tailscale IP addresses are intentionally omitted, and MagicDNS is not configured. Do not commit credentials, private keys, real `.env` files, databases, or backups. The included [.gitignore](.gitignore) helps exclude sensitive/runtime files, but check changes before publishing.
-
-## Credits
-
-I independently installed and configured Proxmox VE, AdGuard Home, and LinkStack. Docker Engine, Docker Compose, the Docker LXC, and additional application configurations were developed with assistance from ChatGPT. I maintain and operate the infrastructure.
+- **Nextcloud** was replaced by Copyparty.
+- **Mealie** was removed and may be redeployed later.
+- **TrueNAS** is retained as historical homelab context only.

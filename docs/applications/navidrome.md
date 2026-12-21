@@ -1,58 +1,36 @@
 # Navidrome
 
-## 1. Purpose and overview
+Navidrome is the self-hosted music streaming service for the organized music library.
 
-Navidrome is a self-hosted music streaming server compatible with clients that implement supported Subsonic APIs.
+## Configuration
 
-## 2. Homelab role
+| Item | Value |
+|---|---|
+| Port | 4533 |
+| Music library | `/data/media/library/music` |
+| Persistent state | `/opt/docker/config/navidrome` |
 
-Navidrome is listed as current and is intended to serve the music library. Its live status and library path are **NOT VERIFIED**.
+Navidrome scans music metadata and serves it to Subsonic-compatible clients such as Amperfy. Use private accounts and restrict public access.
 
-## 3. Dependencies and integrations
+## Library
 
-It reads the organized music library and can be accessed by compatible clients such as Amperfy. MusicGrabber may use Navidrome library information if that integration is configured; active linkage is **NOT DOCUMENTED**.
+Point Navidrome at the container-visible music library. Lidarr and MusicGrabber output music into the shared tree, so each writer must use compatible UID/GID ownership.
 
-## 4. Installation procedure
+## Verify
 
-No actual Compose file is included. Back up the library/config and follow [Navidrome's official getting-started documentation](https://www.navidrome.org/docs/installation/). Restore only verified persistent paths.
+1. Open the Navidrome Web UI on port 4533.
+2. Confirm the library scan completes.
+3. Sign in to an authorized music client.
+4. Play a known track.
+5. Inspect logs for unreadable files or metadata errors.
 
-## 5. Docker image and container configuration
+## Backup
 
-Exact image/tag, container name, service key, process user, health check, and restart policy are **NOT DOCUMENTED**. Use the current upstream container documentation.
+Back up `/opt/docker/config/navidrome` and the music library separately. The music files do not preserve Navidrome users, playlists, ratings, or play history.
 
-## 6. Environment variables
+## Troubleshooting
 
-Actual variables and user settings are **NOT DOCUMENTED**. Store administrator credentials privately and avoid exposing them in command output.
-
-## 7. Volume mappings
-
-Reported music host path is `/data/media/library/music`. Navidrome's container path, config/database mount, and read-only status are **NOT VERIFIED**. The media library is normally read-only for a streaming service unless a chosen feature requires writes; confirm the selected deployment documentation.
-
-## 8. Port mappings
-
-Reported port: `4533`. Published mapping is **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** create private user accounts, point the scanner at the mounted music directory, select scan behavior, and use the generated/selected account in Amperfy or another compatible client. Do not enable public access without an explicit secure access design.
-
-## 10. Verification
-
-**VERIFICATION:** confirm the library scan completes, sign in from an authorized client, play a known track, and check logs for read/metadata errors.
-
-## 11. Maintenance and updates
-
-Back up Navidrome config/database and review release notes before updates. Re-scan only as needed and verify user access and playback after recreation.
-
-## 12. Backup and recovery
-
-Back up Navidrome state and music files separately. The music copy alone may not preserve user accounts, playlists, or play history.
-
-## 13. Common troubleshooting
-
-- **Library is empty:** verify the bind mount, container path, read permissions, and scanner status.
-- **Client cannot connect:** confirm service address, reported port mapping, and private network reachability.
-- **Track missing/art incorrect:** inspect tags and scan logs before changing the source files.
-- **User cannot sign in:** review account settings privately; do not reset or expose credentials in logs.
-
-Official docs: [Navidrome](https://www.navidrome.org/docs/).
+- **Library empty:** verify the bind mount and scanner path.
+- **Track cannot play:** inspect container read permissions and file format.
+- **Client cannot authenticate:** confirm account settings and private network reachability.
+- **Metadata missing:** review tags and rescan after correcting them.

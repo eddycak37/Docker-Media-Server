@@ -1,46 +1,21 @@
 # Networking and Tailscale
 
-**Privacy:** LAN and Tailscale IPs are intentionally omitted from this public documentation. No MagicDNS name is configured. Use your private inventory to fill in the endpoint placeholders below. No tokens, keys, or credentials belong in this document.
+The homelab uses private LAN access and Tailscale for authorized remote access. Public IP addresses, Tailscale addresses, ACL details, authentication keys, and DNS names are kept outside this repository.
 
-| Component | LAN endpoint | Tailscale endpoint |
-|---|---|---|
-| Proxmox | HIDDEN | HIDDEN |
-| AdGuard Home | HIDDEN | NOT DOCUMENTED |
-| Docker LXC | HIDDEN | HIDDEN |
+## Hosts
 
-The Proxmox UI uses port `8006`; its address is intentionally hidden.
+| Host | Private access |
+|---|---|
+| Proxmox | LAN address and port 8006 |
+| AdGuard Home — CT 100 | LAN DNS and administrative interface |
+| Docker LXC — CT 101 | Private Docker service ports |
+| Tailscale device | Private tailnet address |
 
-## Local and remote access
+No MagicDNS name is configured. Add private endpoints to an authorized local inventory rather than publishing them in Git.
 
-Examples for a service whose port is actually published and permitted by the relevant firewall:
+## Service ports
 
-- Local: `http://<docker-lxc-lan-ip>:PORT`
-- Remote through the tailnet: `http://<docker-lxc-tailscale-ip>:PORT`
-
-Replace `PORT` only with a documented application port. These examples do not establish that the service listens on that port or is reachable. No public internet exposure is asserted.
-
-## DNS and Tailscale
-
-AdGuard Home is reported as a separate Proxmox guest; its address is hidden and its current DHCP, upstream, and client DNS settings are **NOT DOCUMENTED**. Tailscale address assignment, ACLs, device authorization, subnet routes, and DNS settings are also **NOT VERIFIED**. Keep DNS and Tailscale credentials private; do not include auth keys in shell history or Compose files committed to Git.
-
-Check connectivity without modifying configuration:
-
-**DOCKER LXC**
-
-```bash
-ip address
-ip route
-tailscale status
-tailscale ip -4
-```
-
-If `tailscale` is not installed in the LXC, run equivalent checks from the device where it is installed; its deployment location is **NOT DOCUMENTED**.
-
-## Port reference
-
-Ports are supplied as a reference and are **NOT VERIFIED** against live Compose mappings or firewall rules. A port number alone does not guarantee local or remote access.
-
-| Application | Reported port/protocol |
+| Application | Port |
 |---|---|
 | Jellyfin | 8096 TCP |
 | Jellyfin discovery | 7359 UDP |
@@ -59,13 +34,46 @@ Ports are supplied as a reference and are **NOT VERIFIED** against live Compose 
 | MusicGrabber | 38274 |
 | FlareSolverr | 8191 |
 
-## Troubleshooting checks
+Use the private Docker LXC address with the application port:
 
-1. Confirm the LXC is running and inspect its address privately: **PROXMOX HOST** `pct status 101`; **DOCKER LXC** `ip address`.
-2. Resolve a DNS name using `getent hosts <name>` and compare the result with your private inventory.
-3. Check Compose published ports using `docker compose ps` and `docker ps --format 'table {{.Names}}\t{{.Ports}}'`.
-4. From a client on the same network or tailnet, test only the expected service endpoint. Do not open firewall ports broadly as a diagnostic shortcut.
-5. Check Tailscale state and device authorization with `tailscale status` on a device where Tailscale is installed.
-6. If local access works but remote access does not, review tailnet ACLs, client connectivity, host firewall rules, and port binding. Do not expose the port publicly to bypass a private-routing issue.
+```text
+http://<docker-lxc-lan-address>:8096
+http://<docker-lxc-tailscale-address>:8096
+```
 
-Docker's published ports can interact with firewall rules in ways that bypass common host firewall expectations. Review Docker's [packet filtering and firewall documentation](https://docs.docker.com/engine/network/packet-filtering-firewalls/) before relying on `ufw` alone.
+Only publish the host port if the service is intentionally reachable. Keep database ports, Prowlarr, FlareSolverr, and download-client administration endpoints on private networks.
+
+## Docker networking
+
+Inspect published ports from the Docker host:
+
+```bash
+docker compose ps
+docker ps --format 'table {{.Names}}\t{{.Ports}}\t{{.Status}}'
+ss -lntup
+```
+
+Containers on the same Compose network can reach each other using the Compose service name and the container's internal port. An application should not use a host LAN address or published host port when it can use a private Docker network name.
+
+## Tailscale checks
+
+Run checks on the device where Tailscale is installed:
+
+```bash
+tailscale status
+tailscale ip -4
+```
+
+Test private access from an authorized tailnet device, not from a public network. Tailscale ACLs, DNS settings, and authorized devices control whether remote clients can reach the Docker LXC.
+
+## Firewall rules
+
+Before opening or changing a port:
+
+1. Confirm that the service is bound to the intended interface.
+2. Confirm the Docker Compose published mapping.
+3. Confirm the LXC firewall and host firewall policy.
+4. Confirm Tailscale ACL authorization.
+5. Test access from LAN and an authorized tailnet client.
+
+Docker's network and firewall behavior can interact with host firewall tooling. Use Docker's packet-filtering documentation to understand forwarding and published-port behavior before relying on an application-rule alone.

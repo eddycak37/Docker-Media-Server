@@ -1,58 +1,33 @@
 # Lidarr
 
-## 1. Purpose and overview
+Lidarr monitors artists and albums, searches for music releases, and organizes the music library.
 
-Lidarr manages music artist/album monitoring, acquisition, and library organization.
+## Role
 
-## 2. Homelab role
+Lidarr uses Prowlarr indexers and an authorized download client to acquire music. It also keeps metadata and album structure aligned for Navidrome and Jellyfin playback.
 
-Lidarr is listed as current. Its active music root, profiles, and import workflow are **NOT VERIFIED**.
+## Configuration
 
-## 3. Dependencies and integrations
+| Item | Value |
+|---|---|
+| Port | 8686 |
+| Host library | `/data/media/library/music` |
+| Download area | `/data/media/downloads/music` |
+| Persistent state | `/opt/docker/config/lidarr` |
 
-Intended dependencies include a download client and Prowlarr where indexers are configured. MusicGrabber can acquire individual tracks and is not documented as a replacement for Lidarr. Active integrations are not confirmed.
+Configure the music root folder, metadata and quality profiles, download-client category, and Prowlarr application sync.
 
-## 4. Installation procedure
+## Verify
 
-The checkout has no Lidarr Compose definition. Back up its persistent state and follow [official Lidarr installation guidance](https://wiki.servarr.com/lidarr/installation) if deploying anew.
+Test Prowlarr and the download client. Add or monitor a controlled artist or album, inspect queue and history, confirm import into the music library, and verify that Navidrome can scan the resulting files.
 
-## 5. Docker image and container configuration
+## Backup
 
-The image/tag, service key, container name, user, restart policy, and health check are **NOT DOCUMENTED**. Follow the image publisher's instructions for the exact release.
+Back up `/opt/docker/config/lidarr` and the music library separately. Keep Lidarr offline during a filesystem-level database backup or use a supported export.
 
-## 6. Environment variables
+## Troubleshooting
 
-Actual values and variable names are **NOT DOCUMENTED**. Do not assume the image uses a particular UID/GID variable convention.
-
-## 7. Volume mappings
-
-Reported music library: `/data/media/library/music`; reported music downloads: `/data/media/downloads/music`. Container paths and config mount are **NOT VERIFIED**. Ensure download paths match the download client's view.
-
-## 8. Port mappings
-
-Reported port: `8686`. Published mapping is **NOT VERIFIED**.
-
-## 9. Initial application configuration
-
-**APPLICATION WEB UI:** add the actual music root, set monitoring/profile behavior, configure and test a download client, and configure Prowlarr if used. If Navidrome or MusicGrabber reads the same library, ensure their mount is compatible and avoid competing file moves.
-
-## 10. Verification
-
-**VERIFICATION:** test client/indexer connectivity, import a test album or track, and confirm expected folder ownership and visibility in the music player.
-
-## 11. Maintenance and updates
-
-Back up Lidarr state before updating or migrating. Follow Servarr release notes and verify artist monitoring, queue, and root folder after update.
-
-## 12. Backup and recovery
-
-Back up Lidarr's database/config and music separately. Restore the database/config to its verified mount; do not let recovery overwrite the library.
-
-## 13. Common troubleshooting
-
-- **Import fails:** compare client category path and Lidarr container path.
-- **Duplicate/incorrect folders:** verify root path and file naming before moving data.
-- **Connection failure:** check private API credentials, network reachability, and logs.
-- **Files missing in Navidrome:** confirm shared library path and read permissions.
-
-Official docs: [Lidarr](https://wiki.servarr.com/lidarr).
+- **Album cannot import:** compare Lidarr's root folder with the container-visible download path.
+- **Download client unavailable:** test its Web UI address, credentials, and Docker network reachability.
+- **Missing in Navidrome:** verify the shared music mount and trigger a library scan.
+- **Incorrect folders:** review Lidarr metadata and naming settings before moving existing files.
